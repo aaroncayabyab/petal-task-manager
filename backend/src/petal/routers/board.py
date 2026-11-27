@@ -18,6 +18,10 @@ from ..models import (
     ColumnRead,
     ColumnUpdate,
     Order,
+    Subtask,
+    SubtaskCreate,
+    SubtaskRead,
+    SubtaskUpdate,
     Task,
     TaskCreate,
     TaskMove,
@@ -193,12 +197,65 @@ def delete_task(task_id: int, session: SessionDep):
     for a in session.exec(select(Attachment).where(Attachment.task_id == task_id)):
         _remove_file(a)
         session.delete(a)
+    for s in session.exec(select(Subtask).where(Subtask.task_id == task_id)):
+        session.delete(s)
     column_id = task.column_id
     session.delete(task)
     session.flush()
     if column_id is not None:
         reindex(tasks_in(session, column_id), session)
     session.commit()
+
+
+# ---------- subtasks ----------
+
+
+def _subtasks(session: Session, task_id: int) -> list[Subtask]:
+    return list(
+        session.exec(
+            select(Subtask).where(Subtask.task_id == task_id).order_by(col(Subtask.position), col(Subtask.id))
+        )
+    )
+
+
+@router.post("/tasks/{task_id}/subtasks", response_model=SubtaskRead, status_code=201)
+def add_subtask(task_id: int, body: SubtaskCreate, session: SessionDep):
+    get_or_404(session, Task, task_id)
+    step = Subtask(task_id=task_id, text=body.text, position=len(_subtasks(session, task_id)))
+    session.add(step)
+    session.commit()
+    session.refresh(step)
+    return step
+
+
+@router.patch("/subtasks/{subtask_id}", response_model=SubtaskRead)
+def update_subtask(subtask_id: int, body: SubtaskUpdate, session: SessionDep):
+    step = get_or_404(session, Subtask, subtask_id)
+    for key, value in body.model_dump(exclude_unset=True, exclude_none=True).items():
+        setattr(step, key, value)
+    session.add(step)
+    session.commit()
+    session.refresh(step)
+    return step
+
+
+@router.delete("/subtasks/{subtask_id}", status_code=204)
+def delete_subtask(subtask_id: int, session: SessionDep):
+    step = get_or_404(session, Subtask, subtask_id)
+    task_id = step.task_id
+    session.delete(step)
+    session.flush()
+    reindex(_subtasks(session, task_id), session)
+    session.commit()
+
+
+@router.put("/tasks/{task_id}/subtasks/order", response_model=list[SubtaskRead])
+def reorder_subtasks(task_id: int, body: Order, session: SessionDep):
+    get_or_404(session, Task, task_id)
+    steps = apply_order(_subtasks(session, task_id), body.ids)
+    reindex(steps, session)
+    session.commit()
+    return steps
 
 
 # ---------- attachments ----------

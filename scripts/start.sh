@@ -25,7 +25,7 @@ if [ "${KEEP_DATA:-0}" != "1" ]; then
 fi
 
 docker build -t petal:latest "$ROOT"
-docker run -d --name "$NAME" -p "$PORT:8000" -v petal-data:/data --restart unless-stopped petal:latest >/dev/null
+docker run -d --name "$NAME" -p "127.0.0.1:$PORT:8000" -v petal-data:/data --restart unless-stopped petal:latest >/dev/null
 
 printf "Starting Petal"
 for _ in $(seq 1 30); do

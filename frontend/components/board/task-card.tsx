@@ -2,11 +2,12 @@
 
 import { useSortable } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
-import { CalendarHeart, Paperclip } from "lucide-react"
+import { CalendarHeart, Paperclip, ListChecks } from "lucide-react"
 
 import type { Task } from "@/lib/api"
 import { useI18n } from "@/lib/i18n"
 import { dueLabel } from "@/lib/time"
+import { plainNotes } from "@/lib/links"
 import { cn } from "@/lib/utils"
 
 export const taskKey = (id: number) => `task-${id}`
@@ -66,6 +67,8 @@ export function TaskCard({
   const { t, locale } = useI18n()
   const due =
     task.due_date && !done ? dueLabel(task.due_date, t.dates, locale) : null
+  const steps = task.subtasks ?? []
+  const stepsDone = steps.filter((s) => s.done).length
   return (
     <div
       role="button"
@@ -93,10 +96,10 @@ export function TaskCard({
       </p>
       {task.description && (
         <p className="mt-1 line-clamp-2 text-[15px] leading-snug font-medium text-[var(--ink-2)]">
-          {task.description}
+          {plainNotes(task.description)}
         </p>
       )}
-      {(due || task.attachments.length > 0) && (
+      {(due || task.attachments.length > 0 || steps.length > 0) && (
         <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[15px] font-semibold">
           {due && (
             <span
@@ -110,6 +113,15 @@ export function TaskCard({
             >
               <CalendarHeart size={14} strokeWidth={2.4} />
               {due.text}
+            </span>
+          )}
+          {steps.length > 0 && (
+            <span
+              className="inline-flex items-center gap-1 text-[var(--ink-2)] tabular-nums"
+              aria-label={t.task.subtaskProgress(stepsDone, steps.length)}
+            >
+              <ListChecks size={14} strokeWidth={2.4} />
+              {stepsDone}/{steps.length}
             </span>
           )}
           {task.attachments.length > 0 && (

@@ -2,7 +2,7 @@
 
 /**
  * Focus sounds, generated in the browser (no audio files): a soft two-note chime for when
- * time's up, and three ambient beds (rain, waves, soft brown noise).
+ * time's up, and ambient beds (rain, gentle raindrops, waves, soft brown noise).
  *
  * Browsers only allow audio after a user gesture, so `unlock()` is called from the Start
  * button; everything after that may play on its own.
@@ -82,6 +82,12 @@ export function playAmbient(sound: FocusSound, volume: number) {
   const master = ac.createGain()
   master.gain.value = 0
   master.connect(ac.destination)
+  if (sound === "drizzle") {
+    const stop = raindrops(ac, master)
+    master.gain.linearRampToValueAtTime(volume, ac.currentTime + 1.2) // fade in
+    ambient = { stop, gain: master, sound }
+    return
+  }
   const src = ac.createBufferSource()
   src.buffer = noiseBuffer(ac, sound !== "rain")
   src.loop = true
@@ -124,6 +130,95 @@ export function playAmbient(sound: FocusSound, volume: number) {
   src.start()
   master.gain.linearRampToValueAtTime(volume, ac.currentTime + 1.2) // fade in
   ambient = { stop: () => stops.forEach((s) => s()), gain: master, sound }
+}
+
+/**
+ * Light rain on a window: sparse, soft droplets (little filtered ticks and the odd rising
+ * "plip"), spread left and right, over a barely-there airy hiss. Nothing low or rumbling, so
+ * it never turns into a storm. Drops are scheduled a moment ahead at random intervals, so the
+ * pattern never loops.
+ */
+function raindrops(ac: AudioContext, out: GainNode): () => void {
+  // The air: very quiet, high, thin noise.
+  const air = ac.createBufferSource()
+  air.buffer = noiseBuffer(ac, false)
+  air.loop = true
+  const hp = ac.createBiquadFilter()
+  hp.type = "highpass"
+  hp.frequency.value = 2400
+  const lp = ac.createBiquadFilter()
+  lp.type = "lowpass"
+  lp.frequency.value = 8000
+  const airGain = ac.createGain()
+  airGain.gain.value = 0.035
+  air.connect(hp).connect(lp).connect(airGain).connect(out)
+  air.start()
+
+  // A tenth of a second of noise, reused for every tick.
+  const tickBuf = ac.createBuffer(
+    1,
+    Math.round(ac.sampleRate * 0.1),
+    ac.sampleRate
+  )
+  const data = tickBuf.getChannelData(0)
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+
+  const rand = (a: number, b: number) => a + Math.random() * (b - a)
+  const pan = (at: number) => {
+    const p = ac.createStereoPanner?.()
+    if (!p) return out
+    p.pan.setValueAtTime(rand(-0.8, 0.8), at)
+    p.connect(out)
+    return p as AudioNode
+  }
+
+  const tick = (at: number) => {
+    const src = ac.createBufferSource()
+    src.buffer = tickBuf
+    const bp = ac.createBiquadFilter()
+    bp.type = "bandpass"
+    bp.frequency.value = rand(2200, 6500)
+    bp.Q.value = rand(6, 14)
+    const g = ac.createGain()
+    const peak = rand(0.08, 0.35) ** 1.6 // mostly soft, a few closer drops
+    const decay = rand(0.025, 0.07)
+    g.gain.setValueAtTime(0, at)
+    g.gain.linearRampToValueAtTime(peak, at + 0.002)
+    g.gain.exponentialRampToValueAtTime(0.0001, at + decay)
+    src.connect(bp).connect(g).connect(pan(at))
+    src.start(at)
+    src.stop(at + decay + 0.02)
+  }
+
+  const plip = (at: number) => {
+    // A water drop: a short sine that rises in pitch as it fades.
+    const osc = ac.createOscillator()
+    osc.type = "sine"
+    const f = rand(1100, 2600)
+    osc.frequency.setValueAtTime(f, at)
+    osc.frequency.exponentialRampToValueAtTime(f * rand(1.6, 2.2), at + 0.03)
+    const g = ac.createGain()
+    g.gain.setValueAtTime(0, at)
+    g.gain.linearRampToValueAtTime(rand(0.025, 0.06), at + 0.003)
+    g.gain.exponentialRampToValueAtTime(0.0001, at + 0.06)
+    osc.connect(g).connect(pan(at))
+    osc.start(at)
+    osc.stop(at + 0.08)
+  }
+
+  const perSecond = 9 // gentle: a drop roughly every 110 ms on average
+  let next = ac.currentTime + 0.1
+  const timer = setInterval(() => {
+    while (next < ac.currentTime + 0.3) {
+      if (Math.random() < 0.12) plip(next)
+      else tick(next)
+      next += -Math.log(1 - Math.random()) / perSecond
+    }
+  }, 100)
+  return () => {
+    clearInterval(timer)
+    air.stop()
+  }
 }
 
 export function setAmbientVolume(volume: number) {

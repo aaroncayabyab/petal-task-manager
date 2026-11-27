@@ -1,6 +1,6 @@
 "use client"
 
-import { CloudRain, VolumeX, Waves, Wind } from "lucide-react"
+import { CloudDrizzle, CloudRain, VolumeX, Waves, Wind } from "lucide-react"
 import { mutate } from "swr"
 
 import { Pane } from "@/components/glass"
@@ -12,11 +12,12 @@ import { cn } from "@/lib/utils"
 const SOUNDS: { id: FocusSound; Icon: typeof Wind }[] = [
   { id: "none", Icon: VolumeX },
   { id: "rain", Icon: CloudRain },
+  { id: "drizzle", Icon: CloudDrizzle },
   { id: "waves", Icon: Waves },
   { id: "brown", Icon: Wind },
 ]
 
-/** Ambient sound while focusing: off, rain, waves or soft noise, and its volume. */
+/** Ambient sound while focusing: off, rain, raindrops, waves or soft noise, and its volume. */
 export function SoundControl() {
   const { data } = useSettings()
   const t = useT()

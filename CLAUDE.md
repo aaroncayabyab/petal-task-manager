@@ -1,56 +1,144 @@
 @AGENTS.md
 
-# Task Manager
+# Petal — Task Manager
 
 ## Overview
 
-This is a standalone product that acts as a all-in-one task manager.
-It should support kanban boards and a general/scratchpad TODO list as well as a brief summary homepage that covers the remaining items of the day and update accordingly as items are checked off in the TODO list or kanban tasks are moved to done.
+Petal is a standalone, all-in-one task manager for macOS
+built on the frosted-glass look (`.claude/skills/frosted-glass`). It combines a kanban board, a
+scratchpad to-do list, a Focus timer and a homepage summary of the day that updates as to-dos
+are checked off and board tasks reach Done.
+
+The end goal is an executable macOS application (`dist/Petal.app`, plus `dist/Petal.dmg`).
 
 ## Features
-- Homepage; brief summary that covers things to do for the day
-  - it covers tasks from kanban board that are due today
-  - it covers items from the TODO list that are still open
-  - any tasks in kanban board moved to done should no longer show up
-  - any items that are checked off in todo list should be done
-  - homepage should also have an animated background with the message "Good morning, {name}" at the very top and message should update accordingly along with background to represent time of the day. Consider 3-4 states (morning, afternoon, evening, night) and should be "cute, adorable", we will update this as we go
-- TODO List
-  - simple todo checklist list to add, remove, edit, check off items. Any items still open should carry over to the next day
-  - Items that are marked done should be archived and no longer show up, but there should be an option to see previously finished items. 
-  - there should be a place where user can see archived items
-- Kanban board
-  - standard kanban board with editable columns starting with "Not Started", "In Progress", "Done"
-  - when tasks are marked done, they should be moved to archived after 24 hours of sitting in the done column
-  - tasks should have title, description, due date, and ability to attach files. Tasks should be editable, deletable
-  - Kanban board should support drag and drop
-- Settings pane
-  - ability to change standard settings in the page including color themes (should be extensible but start simple for now)
-  - ability to have light mode/dark mode
-  - ability to update name that will be used to greet the user in homepage
+
+Treat this list as the current product. When you add or change a feature, update this list,
+the README's feature list and `CHANGELOG.md` together.
+
+- **Welcome** (first launch, and after Reset): a full page in three steps:
+  1. **language** (defaulting to the Mac's), so the rest of the welcome is already in it;
+  2. **colour theme**, previewed live;
+  3. **name**, which is optional ("lovely" if left blank).
+  "Skip for now" on step 1 finishes with the defaults. The starter columns are renamed into
+  the chosen language if they haven't been edited.
+- **Homepage**
+  - "Good morning/afternoon/evening/night, {name}." at the top. The greeting language rotates
+    daily through en → es → ko → tl → it → pt → zh. It can be fixed, or overridden "just for
+    today", in Settings.
+  - The background is a soft wash of the theme colour. It can darken with the time of day.
+  - **Cute touches** (on by default; off with the toggle or Reduce Motion) follow the four
+    times of day: a sleepy sun and drifting petals in the morning, a butterfly in the
+    afternoon, fireflies in the evening, a dozing moon and stars at night. Ticking something
+    off bursts petals. Preview any time of day with `?tod=morning|afternoon|evening|night`.
+  - **Today** panel: board tasks due today or overdue, plus open to-dos. Tasks moved to Done
+    and to-dos checked off disappear, and there's a quick-add field.
+  - **Upcoming** panel (next 7 days): a count, a one-line summary, a collapsible day-by-day
+    bar chart (the preference is kept in localStorage), then tasks grouped by day.
+- **To-do**: add, edit, reorder, delete and check off items. Open items carry over to the next
+  day. Checked items are archived, with "See N finished" for recent ones.
+- **Board** (kanban)
+  - Editable columns, starting as "Not Started", "In Progress", "Done". Columns can be added,
+    renamed, deleted and reordered, and any column can be set as the Done column.
+  - Drag and drop for both tasks and columns (dnd-kit). Done tasks move to Completed after
+    24 hours in the Done column.
+  - A task has:
+    - a title;
+    - **rich notes**: a WYSIWYG Tiptap editor saved as Markdown, with a preview and an edit
+      view, headings, lists, checklists and inline-editable links;
+    - a due date;
+    - optional **subtasks**, with progress shown on the card;
+    - attachments of any file, up to 25 MB each.
+  - Saving: everything except the notes saves automatically. The notes have their own
+    Save/Cancel, and closing the task keeps a notes draft.
+  - Attachment viewer: images, PDFs, .docx and text/code files open in the app; anything else
+    downloads.
+- **Focus**
+  - Timer modes:
+    - Pomodoro: 25/5, with a 15-minute long break every 4 sessions, all adjustable, with
+      optional auto-start.
+    - Count-up: suggests a break of about 1 minute per 5 minutes of focus.
+  - Ambient sounds generated with Web Audio: rain, raindrops, waves, soft noise.
+  - A chime and a notification when time is up, and today's total.
+  - The timer keeps running across pages (as a mini pill) and survives a relaunch.
+- **Completed**: archived to-dos and tasks, which can be restored or deleted forever.
+- **Reminders**: at 09:00 and 18:00 (adjustable, or off), but only when something is open.
+- **Settings** (a sheet opened from the bottom-right button):
+  - name, interface language and greeting language;
+  - colour theme: Blush rose, Lavender, Sage, Peach, Navy, Black, Plum, Forest;
+  - **logo**: Flower (the default), Bunny, Butterfly or Bow. It is drawn in the theme accent
+    and shown in the nav, which displays the logo only, with no "Petal" wordmark;
+  - light, dark or system appearance; darken with the time of day; cute touches;
+  - Focus preferences and reminders;
+  - Reset, behind an "are you sure?" step; it deletes everything and returns to the welcome;
+  - the app version is shown at the bottom.
+- **Languages**: the whole interface is translated into en, es, ko, tl, it, pt and zh.
 
 ## Technical design
 
-The entire project should be packaged into a Docker container.  
-The backend should be in backend/ and be a uv project, using FastAPI.  
-The frontend should be in frontend/ and use Next.js
-The database should use SQLLite
+- **Backend** in `backend/`: a uv project using FastAPI with SQLModel on SQLite. It serves
+  `/api/*` and the static frontend.
+  - **Run it**: `scripts/start.sh` serves the backend at http://localhost:8000.
+  - **Packaging**: `backend/src/petal/desktop.py` is the .app shell. It runs uvicorn on a
+    private port (it prefers 47326) inside a pywebview window.
+  - **Data**:
+    - Location: `PETAL_DATA_DIR` (in the .app, `~/Library/Application Support/Petal`).
+      Deleting the app keeps the data.
+    - Backups: on a version upgrade the database is backed up first
+      (`backend/src/petal/versioning.py`).
+  - **Schema changes**: `create_all` only creates missing tables. A new column on an existing
+    table must also be added to `_ADDED_COLUMNS` in `backend/src/petal/db.py`.
+  - **Settings fields**: add them to `Settings`, `SettingsRead` and `SettingsUpdate` (using a
+    `Literal` type for choices) in `models.py`, and to `Settings` in `frontend/lib/api.ts`.
+- **Frontend** in `frontend/`: Next.js 16 as a static export, Tailwind v4, SWR, dnd-kit and
+  Tiptap. Read `AGENTS.md`, since this Next.js differs from older versions.
+  - **Strings** live in `frontend/lib/i18n/`. `en.ts` is the typed source of truth, and every
+    new key must be added to all 7 languages.
+  - **Themes**: a CSS block in `app/globals.css` plus an entry in `lib/themes.ts`.
+  - **Logos**: `components/petal-mark.tsx`, using `var(--accent)` and `var(--accent-deep)`
+    so they follow the theme.
+- **Scripts** in `scripts/`:
 
-Scripts in scripts/ for:
 ```bash
-scripts/start.sh # start
-scripts/stop.sh # stop
-
-scripts/package.sh # package to an executable application
+scripts/start.sh    # start (Docker, http://localhost:8000)
+scripts/stop.sh     # stop
+scripts/package.sh  # package to dist/Petal.app (add --dmg for dist/Petal.dmg)
+scripts/dev.sh      # hot-reloading dev: API :8000, Next.js :3000
 ```
 
-Backend available at http://localhost:8000
+- **Docker**: the `Dockerfile` builds the frontend with Node, then serves everything with
+  Python on :8000.
 
+## Design rules (frosted glass)
 
+- **Colour**: panes use the glass classes in `globals.css`. Text uses `--ink` and `--ink-2`,
+  and the accent is reserved for actions and selection.
+- **Type**: text is 15px or larger, with weight 500 or more on glass and at most four text
+  sizes per frame.
+- **Layout**: pane padding is 32px, and controls are capsules.
+- **Menus and popups** inside a pane use `.menu-solid`; never nest a `backdrop-filter`.
+- **Focus outline**: closing a popup with the mouse must not leave a focus outline (see
+  `lib/use-dismiss.ts`). Closing with the keyboard still shows it.
 
+## Working conventions
 
-## End Goal
-The end goal should be an executable application for this Task Manager for MacOS.
-
-
-
-
+- **Versioning**: the version lives in `backend/pyproject.toml`. Every change goes into
+  `CHANGELOG.md` under the section for the current version in `pyproject.toml` (a commit or
+  build doesn't close a version; the user decides when to bump it, and the new version then
+  gets its own section).
+- **Tests**:
+  - `cd backend && uv run pytest`
+  - `cd frontend && npx tsc --noEmit && npx eslint app components lib`
+  - UI changes are checked with Playwright against a scratch server.
+- **Ports**:
+  - 8000 and 3000 may be in use by other projects, so test on another port, such as 8020.
+    Always give it a scratch `PETAL_DATA_DIR` and set `PETAL_NO_AGENT=1`.
+  - The user runs their real Petal.app on port 47326. Never send write requests there.
+  - When testing `dist/Petal.app`, first hold 47326 with a dummy socket if it is free; a copy
+    on 47326 would share the real app's WebKit storage. Then find the test copy's own port
+    from its PID.
+- **Security**: Petal has no login, so its server must stay local. `security.py` (LocalOnly
+  middleware) accepts only local `Host` names and refuses state-changing requests whose
+  `Origin` is another site; keep new endpoints behind it and never bind to `0.0.0.0` outside
+  Docker (which `start.sh` publishes on `127.0.0.1` only). Tests in `tests/test_security.py`.
+- **Commits**: only commit when asked.

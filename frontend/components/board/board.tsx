@@ -246,10 +246,14 @@ export function Board({
         </div>
       </SortableContext>
       <DragOverlay
-        dropAnimation={{
-          duration: 220,
-          easing: "cubic-bezier(0.18, 0.9, 0.22, 1.08)",
-        }}
+        // Only tasks have an overlay. The drop animation hides the dragged element while it
+        // plays, so for a column (which has no overlay) it would blank the column for a
+        // frame: the flicker on drop.
+        dropAnimation={
+          active?.kind === "task"
+            ? { duration: 220, easing: "cubic-bezier(0.18, 0.9, 0.22, 1.08)" }
+            : null
+        }
       >
         {activeTask && (
           <div

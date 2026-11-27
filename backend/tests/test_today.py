@@ -16,7 +16,7 @@ def test_today_summary(client, board):
 
 def test_settings(client):
     assert client.get("/api/settings").json() == {
-        "name": "lovely", "theme": "blush", "mode": "system", "onboarded": False, "ui_language": "en", "cute": True, "dim_with_time": True,
+        "name": "lovely", "theme": "blush", "mode": "system", "logo": "flower", "onboarded": False, "ui_language": "en", "cute": True, "dim_with_time": True,
         "focus_minutes": 25, "break_minutes": 5, "long_break_minutes": 15, "long_break_every": 4,
         "focus_auto_start": False, "focus_chime": True, "focus_notify": True, "focus_sound": "none", "focus_volume": 0.5,
         "reminders_enabled": True, "reminder_morning": "09:00", "reminder_evening": "18:00",
@@ -24,6 +24,8 @@ def test_settings(client):
     }
     assert client.patch("/api/settings", json={"name": "Aaron", "theme": "sage"}).json()["theme"] == "sage"
     assert client.patch("/api/settings", json={"theme": "neon"}).status_code == 422
+    assert client.patch("/api/settings", json={"logo": "bunny"}).json()["logo"] == "bunny"
+    assert client.patch("/api/settings", json={"logo": "dragon"}).status_code == 422
 
 
 def test_serves_static_export(tmp_path, monkeypatch):
@@ -90,6 +92,7 @@ def test_migrates_old_settings_table(tmp_path, monkeypatch):
         assert (s["name"], s["theme"], s["onboarded"], s["greeting_rotate"]) == ("Val", "peach", True, True)
         assert s["ui_language"] == "en"
         assert "scene_mode" not in s and s["cute"] is True
+        assert s["logo"] == "flower"
     get_engine().dispose()
     get_engine.cache_clear()
 

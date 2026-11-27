@@ -47,8 +47,9 @@ Theme = Literal["blush", "lavender", "sage", "peach", "navy", "black", "plum", "
 Mode = Literal["light", "dark", "system"]
 # Interface and greeting languages, in rotation order (the frontend holds the text).
 Language = Literal["en", "es", "ko", "tl", "it", "pt", "zh"]
-FocusSound = Literal["none", "rain", "waves", "brown"]
+FocusSound = Literal["none", "rain", "drizzle", "waves", "brown"]
 FocusKind = Literal["pomodoro", "countup"]
+Logo = Literal["flower", "bunny", "butterfly", "bow"]
 
 
 # ---------- settings ----------
@@ -59,6 +60,7 @@ class Settings(SQLModel, table=True):
     name: str = "lovely"
     theme: str = "blush"
     mode: str = "system"
+    logo: str = "flower"  # the mark in the nav and around the app
     onboarded: bool = False  # the one-off welcome page has been completed
     ui_language: str = "en"  # the app's interface language
     cute: bool = True  # little time-of-day animations around the app
@@ -89,6 +91,7 @@ class SettingsRead(SQLModel):
     name: str
     theme: Theme
     mode: Mode
+    logo: Logo
     onboarded: bool
     ui_language: Language
     cute: bool
@@ -115,6 +118,7 @@ class SettingsUpdate(SQLModel):
     name: Text(60) | None = None
     theme: Theme | None = None
     mode: Mode | None = None
+    logo: Logo | None = None
     onboarded: bool | None = None
     ui_language: Language | None = None
     cute: bool | None = None
@@ -236,6 +240,33 @@ class Attachment(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime)
 
 
+class Subtask(SQLModel, table=True):
+    """An optional checklist step inside a board task."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    task_id: int = Field(foreign_key="task.id", index=True)
+    text: str
+    done: bool = False
+    position: int = 0
+    created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime)
+
+
+class SubtaskCreate(SQLModel):
+    text: Text(200)
+
+
+class SubtaskUpdate(SQLModel):
+    text: Text(200) | None = None
+    done: bool | None = None
+
+
+class SubtaskRead(SQLModel):
+    id: int
+    text: str
+    done: bool
+    position: int
+
+
 class AttachmentRead(SQLModel):
     id: int
     filename: str
@@ -259,6 +290,7 @@ class TaskRead(SQLModel):
     done_at: datetime | None
     archived_at: datetime | None
     attachments: list[AttachmentRead] = []
+    subtasks: list[SubtaskRead] = []
 
 
 class BoardRead(SQLModel):

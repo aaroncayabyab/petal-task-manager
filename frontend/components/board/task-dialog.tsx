@@ -18,6 +18,8 @@ import { Pane } from "@/components/glass"
 import { useToast } from "@/components/toast"
 import { IconButton } from "@/components/ui/icon-button"
 import { Portal } from "@/components/ui/portal"
+import { Subtasks } from "@/components/board/subtasks"
+import { TaskNotes } from "@/components/board/task-notes"
 import { AttachmentViewer } from "@/components/viewer/attachment-viewer"
 import {
   api,
@@ -46,8 +48,9 @@ export function TaskDialog({
   const toast = useToast()
   const t = useT()
   const [title, setTitle] = useState(task.title)
-  const [description, setDescription] = useState(task.description)
   const [due, setDue] = useState(task.due_date ?? "")
+  // Notes being edited but not yet saved (null when not editing): saved on close too.
+  const notesDraft = useRef<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [dragOver, setDragOver] = useState(false)
@@ -55,26 +58,31 @@ export function TaskDialog({
   const [viewing, setViewing] = useState<number | null>(null)
   const viewable = task.attachments.filter((a) => viewKind(a))
 
-  const dirty =
-    title.trim() !== task.title ||
-    description !== task.description ||
-    (due || null) !== task.due_date
+  // Everything except the notes saves as you go; the notes have their own Save.
+  const saveTitle = () => {
+    const next = title.trim()
+    if (!next) return setTitle(task.title) // a task always keeps a title
+    if (next !== task.title)
+      void act(() => api.updateTask(task.id, { title: next }))
+  }
+  const saveDue = (value: string) => {
+    setDue(value)
+    if ((value || null) !== task.due_date)
+      void act(() => api.updateTask(task.id, { due_date: value || null }))
+  }
+  const saveNotes = (description: string) =>
+    act(() => api.updateTask(task.id, { description }))
 
-  const save = async () => {
-    if (!title.trim()) return
-    if (dirty)
-      await act(() =>
-        api.updateTask(task.id, {
-          title: title.trim(),
-          description,
-          due_date: due || null,
-        })
-      )
+  /** Close, keeping anything still being typed (the title, or notes left in edit mode). */
+  const close = () => {
+    saveTitle()
+    const draft = notesDraft.current
+    if (draft !== null && draft !== task.description) void saveNotes(draft)
     onClose()
   }
 
   const panel = useRef<HTMLDivElement>(null)
-  useModal(panel, onClose, viewing === null)
+  useModal(panel, close, viewing === null)
 
   const upload = async (files: File[]) => {
     const tooBig = files.filter((f) => f.size > MAX_BYTES)
@@ -100,7 +108,7 @@ export function TaskDialog({
           aria-hidden="true"
           tabIndex={-1}
           className="absolute inset-0 cursor-default bg-[rgb(7_10_18/0.28)]"
-          onClick={onClose}
+          onClick={close}
         />
         <Pane
           ref={panel}
@@ -116,9 +124,6 @@ export function TaskDialog({
           onDragOver={(e: React.DragEvent) => {
             e.preventDefault()
             setDragOver(true)
-          }}
-          onKeyDown={(e: React.KeyboardEvent) => {
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void save()
           }}
           onDragLeave={() => setDragOver(false)}
           onDrop={(e: React.DragEvent) => {
@@ -140,11 +145,15 @@ export function TaskDialog({
                   value={title}
                   maxLength={200}
                   onChange={(e) => setTitle(e.target.value)}
+                  onBlur={saveTitle}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") e.currentTarget.blur()
+                  }}
                   aria-label={t.task.title}
                   className="w-full rounded-xl bg-transparent text-[28px] leading-tight font-semibold tracking-[-0.03em] outline-none focus-visible:outline-2 focus-visible:outline-[var(--ink)]"
                 />
               </div>
-              <IconButton label={t.common.close} onClick={onClose}>
+              <IconButton label={t.common.close} onClick={close}>
                 <X size={20} strokeWidth={2.4} />
               </IconButton>
             </header>
@@ -157,12 +166,12 @@ export function TaskDialog({
                 <input
                   type="date"
                   value={due}
-                  onChange={(e) => setDue(e.target.value)}
+                  onChange={(e) => saveDue(e.target.value)}
                   className="field h-12 px-4"
                 />
                 {due && (
                   <button
-                    onClick={() => setDue("")}
+                    onClick={() => saveDue("")}
                     className="btn-ghost h-10 rounded-full px-4 text-[15px] font-semibold"
                   >
                     {t.common.clear}
@@ -171,19 +180,13 @@ export function TaskDialog({
               </div>
             </label>
 
-            <label className="flex flex-col gap-2">
-              <span className="flex items-center gap-2 text-[15px] font-semibold">
-                <FileText size={16} strokeWidth={2.4} /> {t.task.notes}
-              </span>
-              <textarea
-                value={description}
-                maxLength={10000}
-                onChange={(e) => setDescription(e.target.value)}
-                rows={4}
-                placeholder={t.task.notesPlaceholder}
-                className="field field-sizing-content min-h-28 resize-none rounded-[20px] px-4 py-3 leading-relaxed font-medium"
-              />
-            </label>
+            <TaskNotes
+              value={task.description}
+              onSave={saveNotes}
+              onDraft={(draft) => (notesDraft.current = draft)}
+            />
+
+            <Subtasks task={task} />
 
             <section className="flex flex-col gap-2">
               <div className="flex items-center justify-between">
@@ -231,7 +234,7 @@ export function TaskDialog({
                 onClick={async () => {
                   if (!confirmDelete) return setConfirmDelete(true)
                   await act(() => api.deleteTask(task.id))
-                  onClose()
+                  onClose() // nothing left to save
                 }}
                 onBlur={() => setConfirmDelete(false)}
                 className={cn(
@@ -245,11 +248,10 @@ export function TaskDialog({
                 {confirmDelete ? t.task.confirmDelete : t.task.deleteTask}
               </button>
               <button
-                onClick={() => void save()}
-                disabled={!title.trim()}
-                className="btn-solid h-12 rounded-full px-7 text-[16px] font-semibold disabled:opacity-50"
+                onClick={close}
+                className="btn-solid h-12 rounded-full px-7 text-[16px] font-semibold"
               >
-                {dirty ? t.common.save : t.common.done}
+                {t.common.done}
               </button>
             </footer>
           </div>

@@ -1,7 +1,8 @@
 "use client"
 
 /**
- * The one-off welcome: full page, centred, in three steps (name → language → theme).
+ * The one-off welcome: full page, centred, in three steps (language → theme → name).
+ * Language comes first so the rest of the welcome is already in it.
  * Shown until it's completed or skipped, and again after Settings → Reset.
  */
 
@@ -27,7 +28,7 @@ import { LanguagePicker } from "./language-picker"
 import { PetalMark } from "./petal-mark"
 import { useSceneTone } from "./scene/use-grade"
 
-const STEPS = ["name", "language", "theme"] as const
+const STEPS = ["language", "theme", "name"] as const
 
 export function Welcome({ settings }: { settings: Settings }) {
   const [step, setStep] = useState(0)
@@ -38,7 +39,6 @@ export function Welcome({ settings }: { settings: Settings }) {
   const tone = useSceneTone()
   const t = MESSAGES[lang]
   const last = step === STEPS.length - 1
-  const canContinue = STEPS[step] !== "name" || name.trim().length > 0
 
   useEffect(() => {
     document.documentElement.lang = LOCALES[lang]
@@ -48,7 +48,9 @@ export function Welcome({ settings }: { settings: Settings }) {
   // text on Navy. Nothing is saved until the welcome is finished.
   useEffect(() => {
     applyTheme(theme)
-    void mutate("/api/settings", (s?: Settings) => (s ? { ...s, theme } : s), { revalidate: false })
+    void mutate("/api/settings", (s?: Settings) => (s ? { ...s, theme } : s), {
+      revalidate: false,
+    })
   }, [theme])
 
   // Each step starts with its first control focused (the field, or the selected choice).
@@ -78,8 +80,8 @@ export function Welcome({ settings }: { settings: Settings }) {
   }
 
   const next = () => {
-    if (!canContinue) return
-    if (last) finish({ name: name.trim(), theme })
+    // The name is optional: left blank, Petal keeps its default ("lovely").
+    if (last) finish({ theme, ...(name.trim() && { name: name.trim() }) })
     else setStep((s) => s + 1)
   }
 
@@ -241,7 +243,6 @@ export function Welcome({ settings }: { settings: Settings }) {
               )}
               <button
                 type="submit"
-                disabled={!canContinue}
                 className="btn-solid ml-auto inline-flex h-14 items-center justify-center gap-2 rounded-full px-8 text-[18px] font-semibold disabled:opacity-50"
               >
                 {last ? t.welcome.begin : t.welcome.next}{" "}

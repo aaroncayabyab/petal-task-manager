@@ -86,7 +86,11 @@
   position: absolute;
   inset: auto 0 0 0;
   height: 45%;
-  background: radial-gradient(60% 80% at 70% 100%, rgb(255 190 120 / 0.28), transparent 70%);
+  background: radial-gradient(
+    60% 80% at 70% 100%,
+    rgb(255 190 120 / 0.28),
+    transparent 70%
+  );
 }
 .amb-firefly {
   position: absolute;

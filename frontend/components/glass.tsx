@@ -39,7 +39,9 @@ export function Pane({
   // Glass of the opposite polarity to the backdrop (dark glass on a light theme, light glass
   // on a dark theme or at night) needs a heavier fill to hold its text.
   const opposite = night !== (sceneTone === "night")
-  const fill = opposite ? Math.max(tint ?? 0, 0.62) : (tint ?? (night ? 0.35 : 0.42))
+  const fill = opposite
+    ? Math.max(tint ?? 0, 0.62)
+    : (tint ?? (night ? 0.35 : 0.42))
   return (
     <Tag
       className={cn(

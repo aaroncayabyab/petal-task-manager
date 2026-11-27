@@ -126,7 +126,8 @@ body {
   border-radius: var(--r, 36px);
   background-color: rgb(255 255 255 / var(--tint, 0.4));
   background-image:
-    var(--grain), linear-gradient(180deg, rgb(255 255 255 / 0.24), rgb(255 255 255 / 0) 46%);
+    var(--grain),
+    linear-gradient(180deg, rgb(255 255 255 / 0.24), rgb(255 255 255 / 0) 46%);
   -webkit-backdrop-filter: blur(32px) saturate(180%) brightness(1.1);
   backdrop-filter: blur(32px) saturate(180%) brightness(1.1);
   box-shadow:
@@ -168,7 +169,12 @@ body {
   --hairline: rgb(255 255 255 / 0.12);
   background-color: rgb(var(--smoke) / var(--tint, 0.22));
   background-image:
-    var(--grain), linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.03) 46%);
+    var(--grain),
+    linear-gradient(
+      180deg,
+      rgb(255 255 255 / 0.16),
+      rgb(255 255 255 / 0.03) 46%
+    );
   -webkit-backdrop-filter: blur(32px) saturate(170%) brightness(1.25);
   backdrop-filter: blur(32px) saturate(170%) brightness(1.25);
   box-shadow:
@@ -219,21 +225,21 @@ body {
 
 /* Text inputs inside panes (layered so utilities can override) */
 @layer components {
-.field {
-  background: var(--surface);
-  border-radius: 18px;
-  font-size: 16px;
-  font-weight: 600;
-  box-shadow: 0 1px 2px rgb(var(--shade) / 0.12);
-}
-.field::placeholder {
-  color: var(--ink-2);
-  font-weight: 500;
-}
-.field:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 0;
-}
+  .field {
+    background: var(--surface);
+    border-radius: 18px;
+    font-size: 16px;
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgb(var(--shade) / 0.12);
+  }
+  .field::placeholder {
+    color: var(--ink-2);
+    font-weight: 500;
+  }
+  .field:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 0;
+  }
 }
 
 /* Solid action: the theme accent with an ink label (passes at every theme's lightness). */
@@ -261,6 +267,10 @@ body {
 
 /* In a layer so utilities (outline-none etc.) can override it. */
 @layer base {
+  /* Focus put back after closing a dialog with the mouse: no ring (see restoreFocus). */
+  [data-quiet-focus]:focus-visible {
+    outline: none;
+  }
   :focus-visible {
     outline: 2px solid var(--ink);
     outline-offset: 3px;
@@ -315,7 +325,9 @@ body {
     background-color: rgb(14 20 38 / 0.94);
   }
 }
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+@supports not (
+  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+) {
   .fg {
     background-color: rgb(244 246 250 / 0.9);
   }
@@ -339,17 +351,57 @@ body {
   line-height: 1.6;
   font-weight: 500;
 }
-.docx h1 { font-size: 28px; font-weight: 700; margin: 0.6em 0 0.4em; letter-spacing: -0.02em; }
-.docx h2 { font-size: 22px; font-weight: 700; margin: 1em 0 0.4em; }
-.docx h3 { font-size: 18px; font-weight: 700; margin: 1em 0 0.3em; }
-.docx p { margin: 0 0 0.8em; }
-.docx ul { list-style: disc; padding-left: 1.5em; margin: 0 0 0.8em; }
-.docx ol { list-style: decimal; padding-left: 1.5em; margin: 0 0 0.8em; }
-.docx a { color: #2453c7; text-decoration: underline; }
-.docx strong { font-weight: 700; }
-.docx table { border-collapse: collapse; margin: 0 0 1em; width: 100%; }
-.docx td, .docx th { border: 1px solid #d5d9e2; padding: 6px 10px; vertical-align: top; }
-.docx img { max-width: 100%; height: auto; }
+.docx h1 {
+  font-size: 28px;
+  font-weight: 700;
+  margin: 0.6em 0 0.4em;
+  letter-spacing: -0.02em;
+}
+.docx h2 {
+  font-size: 22px;
+  font-weight: 700;
+  margin: 1em 0 0.4em;
+}
+.docx h3 {
+  font-size: 18px;
+  font-weight: 700;
+  margin: 1em 0 0.3em;
+}
+.docx p {
+  margin: 0 0 0.8em;
+}
+.docx ul {
+  list-style: disc;
+  padding-left: 1.5em;
+  margin: 0 0 0.8em;
+}
+.docx ol {
+  list-style: decimal;
+  padding-left: 1.5em;
+  margin: 0 0 0.8em;
+}
+.docx a {
+  color: #2453c7;
+  text-decoration: underline;
+}
+.docx strong {
+  font-weight: 700;
+}
+.docx table {
+  border-collapse: collapse;
+  margin: 0 0 1em;
+  width: 100%;
+}
+.docx td,
+.docx th {
+  border: 1px solid #d5d9e2;
+  padding: 6px 10px;
+  vertical-align: top;
+}
+.docx img {
+  max-width: 100%;
+  height: auto;
+}
 
 /* Korean wraps between words (eojeol), never mid-word. */
 :lang(ko) {
@@ -369,7 +421,12 @@ body {
   inset: -40px -72px;
   z-index: -1;
   pointer-events: none;
-  background: radial-gradient(closest-side, rgb(7 10 18 / 0.42), rgb(7 10 18 / 0.18) 60%, transparent);
+  background: radial-gradient(
+    closest-side,
+    rgb(7 10 18 / 0.42),
+    rgb(7 10 18 / 0.18) 60%,
+    transparent
+  );
 }
 
 /* Board: scrolls the full window width, with the first column aligned to the page content.
@@ -546,8 +603,19 @@ html.dark,
   --wash-h: 158;
   --wash-c: 0.05;
 }
-:is([data-theme="navy"], [data-theme="black"], [data-theme="plum"], [data-theme="forest"]),
-:is([data-theme="navy"], [data-theme="black"], [data-theme="plum"], [data-theme="forest"]) body {
+:is(
+  [data-theme="navy"],
+  [data-theme="black"],
+  [data-theme="plum"],
+  [data-theme="forest"]
+),
+:is(
+    [data-theme="navy"],
+    [data-theme="black"],
+    [data-theme="plum"],
+    [data-theme="forest"]
+  )
+  body {
   background: oklch(0.22 var(--wash-c) var(--wash-h));
 }
 
@@ -558,4 +626,150 @@ html.dark,
 }
 .on-night {
   --ring-progress: var(--accent);
+}
+
+/* ---------- Task notes editor (Tiptap): drawn in the pane's ink, no extra glass ---------- */
+.notes-prose {
+  font-size: 18px;
+  line-height: 1.45;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.notes-prose > * + * {
+  margin-top: 0.5em;
+}
+.notes-prose h1,
+.notes-prose h2,
+.notes-prose h3 {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.notes-prose h1 {
+  font-size: 26px;
+}
+.notes-prose h2 {
+  font-size: 22px;
+}
+.notes-prose h3 {
+  font-size: 18px;
+}
+.notes-prose * + h1,
+.notes-prose * + h2,
+.notes-prose * + h3 {
+  margin-top: 0.9em;
+}
+.notes-prose strong {
+  font-weight: 700;
+}
+.notes-prose ul,
+.notes-prose ol {
+  padding-left: 1.4em;
+}
+.notes-prose ul {
+  list-style: disc;
+}
+.notes-prose ol {
+  list-style: decimal;
+}
+.notes-prose li + li {
+  margin-top: 0.2em;
+}
+.notes-prose li > p + * {
+  margin-top: 0.2em;
+}
+.notes-prose li::marker {
+  color: var(--ink-2);
+}
+.notes-prose blockquote {
+  border-left: 3px solid var(--hairline);
+  padding-left: 0.8em;
+  color: var(--ink-2);
+}
+.notes-prose code {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 0.88em;
+  padding: 0.1em 0.4em;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+.notes-prose a {
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  text-decoration-color: color-mix(in srgb, var(--ink) 35%, transparent);
+  cursor: text;
+}
+.notes-prose ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0.1em;
+}
+.notes-prose ul[data-type="taskList"] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6em;
+}
+.notes-prose ul[data-type="taskList"] li > label {
+  flex: none;
+  padding-top: 0.2em;
+  user-select: none;
+}
+.notes-prose ul[data-type="taskList"] li > div {
+  flex: 1;
+  min-width: 0;
+}
+.notes-prose ul[data-type="taskList"] li[data-checked="true"] > div {
+  color: var(--ink-2);
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+.notes-prose ul[data-type="taskList"] input[type="checkbox"] {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border-radius: 999px;
+  border: 2px solid color-mix(in srgb, var(--ink) 45%, transparent);
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+.notes-prose ul[data-type="taskList"] input[type="checkbox"]:checked {
+  border-color: var(--accent-deep);
+  background: var(--accent);
+}
+.notes-prose ul[data-type="taskList"] input[type="checkbox"]:checked::after {
+  content: "";
+  width: 9px;
+  height: 5px;
+  margin-top: -2px;
+  border: solid var(--ink);
+  border-width: 0 0 2.5px 2.5px;
+  transform: rotate(-45deg);
+}
+.notes-prose p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--ink-2);
+  pointer-events: none;
+}
+
+/* Dropdowns on a pane: solid, never blurred (a nested backdrop-filter renders flat). */
+.menu-solid {
+  color: var(--ink);
+  /* The surface colour over an opaque base, so nothing behind the menu shows through. */
+  background:
+    linear-gradient(var(--surface-hover), var(--surface-hover)),
+    var(--menu-base, #fff);
+  box-shadow:
+    0 0 0 1px var(--hairline),
+    0 18px 40px -16px rgb(var(--shade, 30 46 88) / 0.45);
+}
+.fg-night .menu-solid {
+  --menu-base: #10141f;
 }

@@ -1,6 +1,6 @@
 "use client"
 
-import { CalendarHeart, Paperclip } from "lucide-react"
+import { CalendarHeart, ChartColumnBig, Paperclip } from "lucide-react"
 import Link from "next/link"
 
 import { Pane } from "@/components/glass"
@@ -22,6 +22,7 @@ import {
   useToday,
 } from "@/lib/hooks"
 import { dueLabel, localISODate, longToday, parseISODate } from "@/lib/time"
+import { useStoredFlag } from "@/lib/use-stored-flag"
 import { cn } from "@/lib/utils"
 
 export default function Home() {
@@ -89,7 +90,7 @@ export default function Home() {
           aria-label={t.home.today}
           reveal={80}
           tint={night ? 0.4 : 0.46}
-          className="mt-8 flex max-h-[calc(100svh-360px)] min-h-[280px] flex-col p-7 lg:col-span-5 lg:col-start-1 lg:row-start-2"
+          className="mt-8 flex max-h-[calc(100svh-420px)] min-h-[300px] flex-col p-8 lg:col-span-5 lg:col-start-1 lg:row-start-2"
         >
           <div className="flex items-baseline justify-between">
             <h2 className="text-[15px] font-semibold">{t.home.today}</h2>
@@ -142,7 +143,7 @@ export default function Home() {
                       onChange={() => completeTodo(todo)}
                       label={t.home.markDone(todo.text)}
                     />
-                    <span className="text-[17px] leading-snug font-medium">
+                    <span className="text-[18px] leading-snug font-medium">
                       {todo.text}
                     </span>
                   </li>
@@ -199,7 +200,7 @@ function TaskRow({
         />
       )}
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[17px] leading-snug font-medium">
+        <p className="truncate text-[18px] leading-snug font-medium">
           {task.title}
         </p>
         <p className="flex items-center gap-2 text-[15px] font-medium text-[var(--ink-2)]">
@@ -232,8 +233,14 @@ function TaskRow({
 
 /** Show at most this many upcoming tasks; the rest are a click away on the board. */
 const UPCOMING_MAX = 6
+const UPCOMING_DAYS = 7
 
-/** The week ahead: board tasks due after today, grouped by day. Opens each on the board. */
+/**
+ * The week ahead, as a frosted-glass pane (header, answer, one sentence, one drawing): how
+ * many board tasks are due in the next 7 days, a strip showing which days they fall on, then
+ * the tasks themselves grouped by day. Everything is drawn in the pane's own ink; the accent
+ * is kept for actions.
+ */
 function Upcoming({
   tasks,
   today,
@@ -245,20 +252,29 @@ function Upcoming({
   columnName: (id: number | null) => string | undefined
   tint: number
 }) {
+  const [showChart, setShowChart] = useStoredFlag("petal-upcoming-chart", true)
   const { t, locale } = useI18n()
-  const shown = tasks.slice(0, UPCOMING_MAX)
-  const tomorrow = parseISODate(today)
-  tomorrow.setDate(tomorrow.getDate() + 1)
+  const days = Array.from({ length: UPCOMING_DAYS }, (_, i) => {
+    const d = parseISODate(today)
+    d.setDate(d.getDate() + i + 1)
+    const iso = localISODate(d)
+    return {
+      iso,
+      count: tasks.filter((x) => x.due_date === iso).length,
+      short: d.toLocaleDateString(locale, { weekday: "short" }),
+    }
+  })
+  const busiest = Math.max(1, ...days.map((d) => d.count))
   const dayLabel = (due: string) =>
-    due === localISODate(tomorrow)
+    due === days[0].iso
       ? t.dates.tomorrow
       : parseISODate(due).toLocaleDateString(locale, {
-          weekday: "short",
+          weekday: "long",
           month: "short",
           day: "numeric",
         })
   const groups = new Map<string, Task[]>()
-  for (const task of shown)
+  for (const task of tasks.slice(0, UPCOMING_MAX))
     groups.set(task.due_date!, [...(groups.get(task.due_date!) ?? []), task])
 
   return (
@@ -267,53 +283,132 @@ function Upcoming({
       aria-label={t.home.upcoming}
       reveal={140}
       tint={tint}
-      className="mt-8 flex max-h-[calc(100svh-360px)] min-h-[280px] flex-col p-7 lg:col-span-5 lg:col-start-8 lg:row-start-2"
+      className="mt-8 flex max-h-[calc(100svh-420px)] min-h-[300px] flex-col p-8 lg:col-span-5 lg:col-start-8 lg:row-start-2"
     >
-      <div className="flex items-baseline justify-between">
+      {/* Header: the question */}
+      <div className="flex items-center justify-between gap-2">
         <h2 className="text-[15px] font-semibold">{t.home.upcoming}</h2>
-        <span className="text-[15px] font-medium text-[var(--ink-2)]">
-          {tasks.length || ""}
-        </span>
-      </div>
-      <div className="pane-scroll mt-4 -mr-3 flex-1 overflow-y-auto pr-3">
-        {tasks.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-3 py-8 text-center">
-            <CalendarHeart
-              size={30}
-              strokeWidth={2}
-              className="text-[var(--ink-2)]"
+        <div className="-my-2 -mr-2 flex items-center gap-1">
+          <span className="text-[15px] font-medium text-[var(--ink-2)]">
+            {t.home.nextDays(UPCOMING_DAYS)}
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowChart(!showChart)}
+            aria-expanded={showChart}
+            aria-controls="upcoming-chart"
+            aria-label={showChart ? t.home.hideChart : t.home.showChart}
+            title={showChart ? t.home.hideChart : t.home.showChart}
+            className="grid size-9 place-items-center rounded-full text-[var(--ink-2)] transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_9%,transparent)] hover:text-[var(--ink)]"
+          >
+            <ChartColumnBig
+              size={17}
+              strokeWidth={2.4}
+              className={cn("transition-opacity", !showChart && "opacity-60")}
             />
-            <p className="text-[15px] font-medium text-[var(--ink-2)]">
-              {t.home.upcomingEmpty}
-            </p>
+          </button>
+        </div>
+      </div>
+
+      {/* The answer, and one sentence */}
+      <p className="mt-4 text-[length:var(--text-h2)] leading-none font-semibold tracking-[-0.04em] tabular-nums">
+        {tasks.length}
+      </p>
+      <p className="mt-2 text-[18px] leading-[1.45] font-medium text-[var(--ink-2)]">
+        {tasks.length
+          ? t.home.upcomingSummary(tasks.length)
+          : t.home.upcomingEmpty}
+      </p>
+
+      {/* One drawing: which days the week's tasks fall on. Collapsible, for those who
+          just want the list; it folds away smoothly (grid rows 1fr → 0fr). */}
+      <div
+        id="upcoming-chart"
+        className={cn(
+          "grid transition-[grid-template-rows,opacity] duration-300 ease-out",
+          showChart
+            ? "grid-rows-[1fr] opacity-100"
+            : "grid-rows-[0fr] opacity-0"
+        )}
+        inert={!showChart}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <div
+            role="img"
+            aria-label={days.map((d) => `${d.short} ${d.count}`).join(", ")}
+            className="mt-6 grid grid-cols-7 items-end gap-2"
+          >
+            {days.map((d) => (
+              <div key={d.iso} className="flex flex-col items-center gap-1.5">
+                <span
+                  className={cn(
+                    "h-5 text-[15px] leading-5 font-semibold tabular-nums",
+                    !d.count && "invisible"
+                  )}
+                >
+                  {d.count}
+                </span>
+                <span className="flex h-12 w-full items-end justify-center">
+                  <span
+                    className={cn(
+                      "w-2.5 rounded-full",
+                      d.count
+                        ? "bg-[var(--ink)]"
+                        : "bg-[color-mix(in_srgb,var(--ink)_16%,transparent)]"
+                    )}
+                    style={{
+                      height: d.count
+                        ? `${Math.max(28, (d.count / busiest) * 100)}%`
+                        : "10px",
+                    }}
+                  />
+                </span>
+                <span className="text-[15px] font-medium text-[var(--ink-2)]">
+                  {d.short}
+                </span>
+              </div>
+            ))}
           </div>
-        ) : (
-          <div className="flex flex-col gap-4">
+        </div>
+      </div>
+
+      {/* The tasks, grouped by day (the divider stays inside the pane's padding; the list's
+          scroll area reaches into it only for the scrollbar) */}
+      {tasks.length > 0 && (
+        <div
+          aria-hidden="true"
+          className="mt-6 h-px shrink-0 bg-[var(--hairline)]"
+        />
+      )}
+      {tasks.length > 0 && (
+        <div className="pane-scroll -mx-4 flex-1 overflow-y-auto px-4 pt-4">
+          <div className="flex flex-col gap-3">
             {[...groups].map(([due, items]) => (
               <section key={due}>
-                <h3 className="mb-1 text-[15px] font-semibold text-[var(--ink-2)]">
+                <h3 className="text-[15px] font-semibold text-[var(--ink-2)]">
                   {dayLabel(due)}
                 </h3>
-                <ul className="flex flex-col">
+                <ul>
                   {items.map((task) => (
                     <li key={task.id}>
                       <Link
                         href={`/board/?task=${task.id}`}
                         aria-label={t.board.open(task.title)}
-                        className="-mx-2 flex min-h-11 items-center gap-3 rounded-[14px] px-2 py-1.5 transition-colors hover:bg-[color-mix(in_srgb,var(--surface)_60%,transparent)]"
+                        className="-mx-4 flex min-h-11 items-center gap-3 rounded-full px-4 py-1 transition-colors hover:bg-[color-mix(in_srgb,var(--surface)_60%,transparent)] focus-visible:bg-[color-mix(in_srgb,var(--surface)_60%,transparent)]"
                       >
-                        <span
-                          className="size-2 shrink-0 rounded-full bg-accent-deep"
-                          aria-hidden="true"
-                        />
-                        <span className="min-w-0 flex-1 truncate text-[17px] leading-snug font-medium">
+                        <span className="min-w-0 flex-1 truncate text-[18px] leading-snug font-medium">
                           {task.title}
                         </span>
                         <span className="flex shrink-0 items-center gap-1.5 text-[15px] font-medium text-[var(--ink-2)]">
                           {columnName(task.column_id)}
                           {task.attachments.length > 0 && (
                             <>
-                              · <Paperclip size={13} strokeWidth={2.4} />{" "}
+                              ·{" "}
+                              <Paperclip
+                                size={14}
+                                strokeWidth={2.4}
+                                aria-hidden="true"
+                              />{" "}
                               {task.attachments.length}
                             </>
                           )}
@@ -325,15 +420,15 @@ function Upcoming({
               </section>
             ))}
           </div>
-        )}
-      </div>
-      {tasks.length > UPCOMING_MAX && (
-        <Link
-          href="/board/"
-          className="mt-3 text-[15px] font-semibold text-[var(--ink-2)] hover:text-[var(--ink)] hover:underline"
-        >
-          {t.home.seeAll}
-        </Link>
+          {tasks.length > UPCOMING_MAX && (
+            <Link
+              href="/board/"
+              className="mt-3 inline-block text-[15px] font-semibold text-[var(--ink-2)] hover:text-[var(--ink)] hover:underline"
+            >
+              {t.home.seeAll}
+            </Link>
+          )}
+        </div>
       )}
     </Pane>
   )

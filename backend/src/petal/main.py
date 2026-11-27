@@ -17,6 +17,7 @@ from . import reminders, versioning
 from .db import archive_stale_done, get_engine, init_db
 from .models import Settings
 from .routers import board, focus, overview, todos
+from .security import LocalOnly
 
 log = logging.getLogger("petal")
 
@@ -53,6 +54,8 @@ def create_app() -> FastAPI:
         app.add_middleware(
             CORSMiddleware, allow_origins=origins.split(","), allow_methods=["*"], allow_headers=["*"]
         )
+    # Added last, so it runs first: other websites can't reach the API (see security.py).
+    app.add_middleware(LocalOnly)
     app.include_router(todos.router)
     app.include_router(board.router)
     app.include_router(overview.router)

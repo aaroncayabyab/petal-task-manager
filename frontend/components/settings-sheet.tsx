@@ -25,6 +25,7 @@ import { useModal } from "@/lib/use-dismiss"
 import { cn } from "@/lib/utils"
 import { Pane } from "./glass"
 import { LanguagePicker } from "./language-picker"
+import { LOGOS, LogoMark } from "./petal-mark"
 import { ConfirmDialog } from "./ui/confirm-dialog"
 
 const MODES: { id: Mode; Icon: typeof Sun }[] = [
@@ -180,6 +181,25 @@ function SettingsPanel({
                     )}
                   </span>
                   {t.settings.themes[theme.id]}
+                </button>
+              ))}
+            </div>
+          </Section>
+
+          <Section title={t.settings.logo}>
+            <div className="grid grid-cols-4 gap-2.5">
+              {LOGOS.map((logo) => (
+                <button
+                  key={logo}
+                  onClick={() => save({ logo })}
+                  aria-pressed={data.logo === logo}
+                  className={cn(
+                    "surface flex flex-col items-center gap-1.5 rounded-[20px] pt-3 pb-2.5 text-[15px] font-semibold transition-transform duration-200 hover:-translate-y-px",
+                    data.logo === logo && "ring-2 ring-[var(--ink)]"
+                  )}
+                >
+                  <LogoMark logo={logo} size={34} />
+                  {t.settings.logos[logo]}
                 </button>
               ))}
             </div>

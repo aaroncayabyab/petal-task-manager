@@ -1,6 +1,6 @@
 [project]
 name = "petal"
-version = "0.1.0"
+version = "0.2.0"
 description = "Petal: a cosy all-in-one task manager (FastAPI backend + macOS app)."
 authors = [
     { name = "Aaron Cayabyab" }

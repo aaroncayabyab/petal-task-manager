@@ -2,16 +2,19 @@
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? ""
 
-export type Theme = "blush" | "lavender" | "sage" | "peach" | "navy" | "black" | "plum" | "forest"
+export type Theme =
+  "blush" | "lavender" | "sage" | "peach" | "navy" | "black" | "plum" | "forest"
 export type Mode = "light" | "dark" | "system"
 export type Language = "en" | "es" | "ko" | "tl" | "it" | "pt" | "zh"
-export type FocusSound = "none" | "rain" | "waves" | "brown"
+export type FocusSound = "none" | "rain" | "drizzle" | "waves" | "brown"
 export type FocusKind = "pomodoro" | "countup"
+export type Logo = "flower" | "bunny" | "butterfly" | "bow"
 
 export interface Settings {
   name: string
   theme: Theme
   mode: Mode
+  logo: Logo
   onboarded: boolean
   ui_language: Language
   cute: boolean
@@ -75,6 +78,14 @@ export interface Task {
   done_at: string | null
   archived_at: string | null
   attachments: Attachment[]
+  subtasks: Subtask[]
+}
+
+export interface Subtask {
+  id: number
+  text: string
+  done: boolean
+  position: number
 }
 
 export interface Board {
@@ -141,7 +152,8 @@ export const api = {
     todo_id: number | null
     task_id: number | null
   }) => request<unknown>("/api/focus/sessions", json("POST", body)),
-  notify: (title: string, body: string) => request<void>("/api/notify", json("POST", { title, body })),
+  notify: (title: string, body: string) =>
+    request<void>("/api/notify", json("POST", { title, body })),
   claimReminder: (slot: "morning" | "evening", local_date: string) =>
     request<{ send: boolean; todos: number; tasks: number }>(
       "/api/reminders/claim",
@@ -193,4 +205,16 @@ export const api = {
   },
   deleteAttachment: (id: number) =>
     request<void>(`/api/attachments/${id}`, { method: "DELETE" }),
+
+  addSubtask: (taskId: number, text: string) =>
+    request<Subtask>(`/api/tasks/${taskId}/subtasks`, json("POST", { text })),
+  updateSubtask: (id: number, patch: { text?: string; done?: boolean }) =>
+    request<Subtask>(`/api/subtasks/${id}`, json("PATCH", patch)),
+  deleteSubtask: (id: number) =>
+    request<void>(`/api/subtasks/${id}`, { method: "DELETE" }),
+  reorderSubtasks: (taskId: number, ids: number[]) =>
+    request<Subtask[]>(
+      `/api/tasks/${taskId}/subtasks/order`,
+      json("PUT", { ids })
+    ),
 }

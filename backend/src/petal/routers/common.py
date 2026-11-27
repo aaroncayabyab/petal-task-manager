@@ -7,7 +7,7 @@ from fastapi import Depends, HTTPException
 from sqlmodel import Session, SQLModel, col, select
 
 from ..db import get_session
-from ..models import Attachment, AttachmentRead, BoardColumn, Task, TaskRead
+from ..models import Attachment, AttachmentRead, BoardColumn, Subtask, SubtaskRead, Task, TaskRead
 
 SessionDep = Annotated[Session, Depends(get_session)]
 
@@ -26,16 +26,22 @@ def done_column(session: Session) -> BoardColumn | None:
 
 
 def tasks_read(session: Session, tasks: Sequence[Task]) -> list[TaskRead]:
-    """Serialize tasks with their attachments in a single extra query."""
+    """Serialize tasks with their attachments and subtasks (one extra query each)."""
     ids = [t.id for t in tasks]
-    by_task: dict[int, list[AttachmentRead]] = {i: [] for i in ids}  # type: ignore[misc]
+    files: dict[int, list[AttachmentRead]] = {i: [] for i in ids}  # type: ignore[misc]
+    steps: dict[int, list[SubtaskRead]] = {i: [] for i in ids}  # type: ignore[misc]
     if ids:
-        rows = session.exec(
+        for a in session.exec(
             select(Attachment).where(col(Attachment.task_id).in_(ids)).order_by(col(Attachment.id))
-        )
-        for a in rows:
-            by_task[a.task_id].append(AttachmentRead.model_validate(a, from_attributes=True))
+        ):
+            files[a.task_id].append(AttachmentRead.model_validate(a, from_attributes=True))
+        for s in session.exec(
+            select(Subtask).where(col(Subtask.task_id).in_(ids)).order_by(col(Subtask.position), col(Subtask.id))
+        ):
+            steps[s.task_id].append(SubtaskRead.model_validate(s, from_attributes=True))
     return [
-        TaskRead.model_validate(t, from_attributes=True, update={"attachments": by_task[t.id]})  # type: ignore[index]
+        TaskRead.model_validate(
+            t, from_attributes=True, update={"attachments": files[t.id], "subtasks": steps[t.id]}  # type: ignore[index]
+        )
         for t in tasks
     ]

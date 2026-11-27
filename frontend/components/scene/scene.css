@@ -24,39 +24,111 @@
 .scene-theme::before {
   background:
     var(--grain),
-    radial-gradient(70% 60% at 10% 6%, oklch(from var(--accent) 0.96 calc(c * 0.5) h) 0%, transparent 70%),
-    radial-gradient(60% 55% at 92% 90%, oklch(from var(--accent) 0.8 calc(c * 1.15) h) 0%, transparent 70%),
-    radial-gradient(45% 40% at 78% 16%, oklch(from var(--accent) 0.86 c h) 0%, transparent 70%),
-    linear-gradient(160deg, oklch(from var(--accent) 0.9 calc(c * 0.8) h), oklch(from var(--accent) 0.83 c h));
+    radial-gradient(
+      70% 60% at 10% 6%,
+      oklch(from var(--accent) 0.96 calc(c * 0.5) h) 0%,
+      transparent 70%
+    ),
+    radial-gradient(
+      60% 55% at 92% 90%,
+      oklch(from var(--accent) 0.8 calc(c * 1.15) h) 0%,
+      transparent 70%
+    ),
+    radial-gradient(
+      45% 40% at 78% 16%,
+      oklch(from var(--accent) 0.86 c h) 0%,
+      transparent 70%
+    ),
+    linear-gradient(
+      160deg,
+      oklch(from var(--accent) 0.9 calc(c * 0.8) h),
+      oklch(from var(--accent) 0.83 c h)
+    );
 }
 .scene-theme::after {
   opacity: 0;
   background:
     var(--grain),
-    radial-gradient(70% 60% at 10% 6%, oklch(from var(--accent) 0.86 calc(c * 0.9) h) 0%, transparent 70%),
-    radial-gradient(60% 55% at 92% 90%, oklch(from var(--accent) 0.68 calc(c * 1.4) h) 0%, transparent 70%),
-    radial-gradient(45% 40% at 78% 16%, oklch(from var(--accent) 0.76 calc(c * 1.25) h) 0%, transparent 70%),
-    linear-gradient(160deg, oklch(from var(--accent) 0.78 calc(c * 1.2) h), oklch(from var(--accent) 0.7 calc(c * 1.35) h));
+    radial-gradient(
+      70% 60% at 10% 6%,
+      oklch(from var(--accent) 0.86 calc(c * 0.9) h) 0%,
+      transparent 70%
+    ),
+    radial-gradient(
+      60% 55% at 92% 90%,
+      oklch(from var(--accent) 0.68 calc(c * 1.4) h) 0%,
+      transparent 70%
+    ),
+    radial-gradient(
+      45% 40% at 78% 16%,
+      oklch(from var(--accent) 0.76 calc(c * 1.25) h) 0%,
+      transparent 70%
+    ),
+    linear-gradient(
+      160deg,
+      oklch(from var(--accent) 0.78 calc(c * 1.2) h),
+      oklch(from var(--accent) 0.7 calc(c * 1.35) h)
+    );
 }
 .dark .scene-theme::after {
   opacity: 1;
 }
 
 /* ---- Dark themes: deep washes of their own hue (Light a touch brighter than Dark) ---- */
-:is([data-theme="navy"], [data-theme="black"], [data-theme="plum"], [data-theme="forest"]) .scene-theme::before {
+:is(
+    [data-theme="navy"],
+    [data-theme="black"],
+    [data-theme="plum"],
+    [data-theme="forest"]
+  )
+  .scene-theme::before {
   background:
     var(--grain),
-    radial-gradient(70% 60% at 10% 6%, oklch(0.36 calc(var(--wash-c) * 1.1) var(--wash-h)) 0%, transparent 70%),
-    radial-gradient(60% 55% at 92% 90%, oklch(0.3 calc(var(--wash-c) * 1.3) calc(var(--wash-h) + 20)) 0%, transparent 70%),
-    radial-gradient(45% 40% at 78% 16%, oklch(0.32 var(--wash-c) var(--wash-h)) 0%, transparent 70%),
-    linear-gradient(160deg, oklch(0.28 var(--wash-c) var(--wash-h)), oklch(0.22 var(--wash-c) var(--wash-h)));
+    radial-gradient(
+      70% 60% at 10% 6%,
+      oklch(0.36 calc(var(--wash-c) * 1.1) var(--wash-h)) 0%,
+      transparent 70%
+    ),
+    radial-gradient(
+      60% 55% at 92% 90%,
+      oklch(0.3 calc(var(--wash-c) * 1.3) calc(var(--wash-h) + 20)) 0%,
+      transparent 70%
+    ),
+    radial-gradient(
+      45% 40% at 78% 16%,
+      oklch(0.32 var(--wash-c) var(--wash-h)) 0%,
+      transparent 70%
+    ),
+    linear-gradient(
+      160deg,
+      oklch(0.28 var(--wash-c) var(--wash-h)),
+      oklch(0.22 var(--wash-c) var(--wash-h))
+    );
 }
-:is([data-theme="navy"], [data-theme="black"], [data-theme="plum"], [data-theme="forest"]) .scene-theme::after {
+:is(
+    [data-theme="navy"],
+    [data-theme="black"],
+    [data-theme="plum"],
+    [data-theme="forest"]
+  )
+  .scene-theme::after {
   background:
     var(--grain),
-    radial-gradient(70% 60% at 10% 6%, oklch(0.28 var(--wash-c) var(--wash-h)) 0%, transparent 70%),
-    radial-gradient(60% 55% at 92% 90%, oklch(0.24 calc(var(--wash-c) * 1.2) calc(var(--wash-h) + 20)) 0%, transparent 70%),
-    linear-gradient(160deg, oklch(0.21 var(--wash-c) var(--wash-h)), oklch(0.15 var(--wash-c) var(--wash-h)));
+    radial-gradient(
+      70% 60% at 10% 6%,
+      oklch(0.28 var(--wash-c) var(--wash-h)) 0%,
+      transparent 70%
+    ),
+    radial-gradient(
+      60% 55% at 92% 90%,
+      oklch(0.24 calc(var(--wash-c) * 1.2) calc(var(--wash-h) + 20)) 0%,
+      transparent 70%
+    ),
+    linear-gradient(
+      160deg,
+      oklch(0.21 var(--wash-c) var(--wash-h)),
+      oklch(0.15 var(--wash-c) var(--wash-h))
+    );
 }
 
 /* ---- Darken with the time of day (html[data-dim="on"], html[data-tod]) ----

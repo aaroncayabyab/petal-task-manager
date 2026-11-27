@@ -29,7 +29,7 @@ const LINKS: {
   { href: "/completed/", key: "completed", Icon: CircleCheckBig },
 ]
 
-/** The floating capsule: wordmark and the four pages. Settings live bottom-right. */
+/** The floating capsule: the logo (chosen in Settings) and the pages. Settings live bottom-right. */
 export function Nav() {
   const pathname = usePathname()
   const tone = useTone()
@@ -45,14 +45,15 @@ export function Nav() {
       aria-label={t.nav.main}
       tint={tone === "night" ? 0.62 : 0.42}
       radius={28}
-      className="fixed top-5 left-1/2 z-40 flex h-14 -translate-x-1/2 items-center gap-5 pr-2.5 pl-5 [--shade:24_34_64]"
+      className="fixed top-5 left-1/2 z-40 flex h-14 -translate-x-1/2 items-center gap-3 pr-2.5 pl-2 [--shade:24_34_64]"
     >
       <Link
         href="/"
-        className="logo flex items-center gap-2 text-[18px] font-semibold tracking-tight"
+        aria-label="Petal"
+        title="Petal"
+        className="logo grid size-10 place-items-center rounded-full transition-colors duration-200 hover:bg-[color-mix(in_srgb,var(--ink)_10%,transparent)]"
       >
-        <PetalMark />
-        Petal
+        <PetalMark size={26} />
       </Link>
       <ul className="flex items-center gap-1">
         {LINKS.map((l) => (
