@@ -1,0 +1,80 @@
+/* The backdrop fills the window behind everything: a soft wash of the theme colour,
+   one layer for Light and one for Dark. */
+.scene {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+}
+.scene-theme {
+  position: absolute;
+  inset: 0;
+}
+.scene-theme::before,
+.scene-theme::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  /* No transition of its own: Light/Dark switches crossfade the whole page at once
+     (lib/themes.ts switchMode), so the backdrop never lags behind the panels. */
+}
+/* Both washes are the theme colour itself at set lightnesses (oklch relative colour), so
+   every theme always reads as its own colour, never grey or black: airy in Light, a little
+   richer in Dark (where Appearance mostly changes the glass). Ink text stays above ~7:1. */
+.scene-theme::before {
+  background:
+    var(--grain),
+    radial-gradient(70% 60% at 10% 6%, oklch(from var(--accent) 0.96 calc(c * 0.5) h) 0%, transparent 70%),
+    radial-gradient(60% 55% at 92% 90%, oklch(from var(--accent) 0.8 calc(c * 1.15) h) 0%, transparent 70%),
+    radial-gradient(45% 40% at 78% 16%, oklch(from var(--accent) 0.86 c h) 0%, transparent 70%),
+    linear-gradient(160deg, oklch(from var(--accent) 0.9 calc(c * 0.8) h), oklch(from var(--accent) 0.83 c h));
+}
+.scene-theme::after {
+  opacity: 0;
+  background:
+    var(--grain),
+    radial-gradient(70% 60% at 10% 6%, oklch(from var(--accent) 0.86 calc(c * 0.9) h) 0%, transparent 70%),
+    radial-gradient(60% 55% at 92% 90%, oklch(from var(--accent) 0.68 calc(c * 1.4) h) 0%, transparent 70%),
+    radial-gradient(45% 40% at 78% 16%, oklch(from var(--accent) 0.76 calc(c * 1.25) h) 0%, transparent 70%),
+    linear-gradient(160deg, oklch(from var(--accent) 0.78 calc(c * 1.2) h), oklch(from var(--accent) 0.7 calc(c * 1.35) h));
+}
+.dark .scene-theme::after {
+  opacity: 1;
+}
+
+/* ---- Dark themes: deep washes of their own hue (Light a touch brighter than Dark) ---- */
+:is([data-theme="navy"], [data-theme="black"], [data-theme="plum"], [data-theme="forest"]) .scene-theme::before {
+  background:
+    var(--grain),
+    radial-gradient(70% 60% at 10% 6%, oklch(0.36 calc(var(--wash-c) * 1.1) var(--wash-h)) 0%, transparent 70%),
+    radial-gradient(60% 55% at 92% 90%, oklch(0.3 calc(var(--wash-c) * 1.3) calc(var(--wash-h) + 20)) 0%, transparent 70%),
+    radial-gradient(45% 40% at 78% 16%, oklch(0.32 var(--wash-c) var(--wash-h)) 0%, transparent 70%),
+    linear-gradient(160deg, oklch(0.28 var(--wash-c) var(--wash-h)), oklch(0.22 var(--wash-c) var(--wash-h)));
+}
+:is([data-theme="navy"], [data-theme="black"], [data-theme="plum"], [data-theme="forest"]) .scene-theme::after {
+  background:
+    var(--grain),
+    radial-gradient(70% 60% at 10% 6%, oklch(0.28 var(--wash-c) var(--wash-h)) 0%, transparent 70%),
+    radial-gradient(60% 55% at 92% 90%, oklch(0.24 calc(var(--wash-c) * 1.2) calc(var(--wash-h) + 20)) 0%, transparent 70%),
+    linear-gradient(160deg, oklch(0.21 var(--wash-c) var(--wash-h)), oklch(0.15 var(--wash-c) var(--wash-h)));
+}
+
+/* ---- Darken with the time of day (html[data-dim="on"], html[data-tod]) ----
+   A deep layer of the theme's own hue over the wash: clear in the morning, then a little
+   deeper each part of the day. It eases slowly so the change is felt rather than seen. */
+.scene-dim {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: oklch(from var(--accent) 0.18 calc(c * 0.5) h);
+  transition: opacity 4s ease-in-out;
+}
+[data-dim="on"][data-tod="afternoon"] .scene-dim {
+  opacity: 0.06;
+}
+[data-dim="on"][data-tod="evening"] .scene-dim {
+  opacity: 0.22;
+}
+[data-dim="on"][data-tod="night"] .scene-dim {
+  opacity: 0.55;
+}

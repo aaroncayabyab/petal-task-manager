@@ -1,0 +1,32 @@
+[project]
+name = "petal"
+version = "0.1.0"
+description = "Petal: a cosy all-in-one task manager (FastAPI backend + macOS app)."
+authors = [
+    { name = "Aaron Cayabyab" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.165.0",
+    "python-multipart>=0.0.34",
+    "sqlmodel>=0.0.50",
+    "uvicorn[standard]>=0.54.0",
+]
+
+[project.scripts]
+petal = "petal:main"
+
+[build-system]
+requires = ["uv_build>=0.12.15,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+desktop = [
+    "pyinstaller>=6.22.3",
+    "pyobjc-framework-usernotifications>=13.1",
+    "pywebview>=6.2.1",
+]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+]

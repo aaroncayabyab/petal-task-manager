@@ -1,0 +1,11 @@
+**/node_modules
+**/.next
+frontend/out
+**/.venv
+**/__pycache__
+data
+dist
+build
+.git
+.claude
+**/.env*

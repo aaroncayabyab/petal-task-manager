@@ -1,0 +1,273 @@
+"use client"
+
+/**
+ * Drag and drop for the board. Tasks move within and across columns; columns reorder
+ * horizontally. While a drag is live we keep a local `containers` map so cards visibly
+ * hop between columns; on drop we send one move to the API and refresh.
+ */
+
+import {
+  closestCenter,
+  closestCorners,
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type CollisionDetection,
+  type DragEndEvent,
+  type DragOverEvent,
+  type DragStartEvent,
+} from "@dnd-kit/core"
+import {
+  arrayMove,
+  horizontalListSortingStrategy,
+  SortableContext,
+  sortableKeyboardCoordinates,
+} from "@dnd-kit/sortable"
+import { useMemo, useState } from "react"
+import { mutate } from "swr"
+
+import { useTone } from "@/components/scene/use-grade"
+import { api, type Board as BoardData, type Task } from "@/lib/api"
+import { act } from "@/lib/hooks"
+import { BoardColumn, columnKey } from "./column"
+import { TaskCard, taskKey } from "./task-card"
+
+type Containers = Record<number, number[]> // column id -> ordered task ids
+
+const parse = (key: string | number) => {
+  const [kind, id] = String(key).split("-")
+  return { kind: kind as "task" | "col", id: Number(id) }
+}
+
+function toContainers(board: BoardData): Containers {
+  const out: Containers = Object.fromEntries(
+    board.columns.map((c) => [c.id, [] as number[]])
+  )
+  for (const t of [...board.tasks].sort((a, b) => a.position - b.position)) {
+    if (t.column_id != null) out[t.column_id]?.push(t.id)
+  }
+  return out
+}
+
+export function Board({
+  board,
+  onOpenTask,
+}: {
+  board: BoardData
+  onOpenTask: (id: number) => void
+}) {
+  const tone = useTone()
+  const [live, setLive] = useState<Containers | null>(null)
+  const [active, setActive] = useState<{
+    kind: "task" | "col"
+    id: number
+  } | null>(null)
+  const containers = useMemo(() => live ?? toContainers(board), [live, board])
+  const tasksById = useMemo(
+    () => new Map(board.tasks.map((t) => [t.id, t])),
+    [board.tasks]
+  )
+  const columnIds = board.columns.map((c) => columnKey(c.id))
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+      keyboardCodes: { start: ["Space"], cancel: ["Escape"], end: ["Space"] },
+    })
+  )
+
+  // Columns only collide with columns. Tasks prefer the nearest card; the column itself
+  // (whose big rect often wins) only counts when it has no cards, i.e. drop-to-empty.
+  const collisions: CollisionDetection = (args) => {
+    const only = (keep: (key: { kind: string; id: number }) => boolean) => ({
+      ...args,
+      droppableContainers: args.droppableContainers.filter((d) =>
+        keep(parse(d.id))
+      ),
+    })
+    if (active?.kind === "col")
+      return closestCenter(only((k) => k.kind === "col"))
+    const hits = closestCorners(args)
+    const top = hits[0] && parse(hits[0].id)
+    if (top?.kind === "col" && containers[top.id]?.length) {
+      const cards = containers[top.id]
+      const inner = closestCorners(
+        only((k) => k.kind === "task" && cards.includes(k.id))
+      )
+      if (inner.length) return inner
+    }
+    return hits
+  }
+
+  const containerOf = (key: string | number, map: Containers) => {
+    const { kind, id } = parse(key)
+    if (kind === "col") return id
+    return Number(Object.keys(map).find((c) => map[Number(c)].includes(id)))
+  }
+
+  const onDragStart = ({ active }: DragStartEvent) => {
+    setActive(parse(active.id))
+    setLive(toContainers(board))
+  }
+
+  const onDragOver = ({ active, over }: DragOverEvent) => {
+    if (!over || parse(active.id).kind !== "task") return
+    setLive((map) => {
+      if (!map) return map
+      const from = containerOf(active.id, map)
+      const to = containerOf(over.id, map)
+      if (Number.isNaN(from) || Number.isNaN(to) || from === to) return map
+      const taskId = parse(active.id).id
+      const target = map[to]
+      const overIndex =
+        parse(over.id).kind === "task"
+          ? target.indexOf(parse(over.id).id)
+          : target.length
+      return {
+        ...map,
+        [from]: map[from].filter((id) => id !== taskId),
+        [to]: [
+          ...target.slice(0, overIndex),
+          taskId,
+          ...target.slice(overIndex),
+        ],
+      }
+    })
+  }
+
+  const onDragEnd = ({ active: a, over }: DragEndEvent) => {
+    const map = live
+    setActive(null)
+    setLive(null)
+    if (!over || !map) return
+    const dragged = parse(a.id)
+
+    if (dragged.kind === "col") {
+      if (a.id === over.id) return
+      const ids = board.columns.map((c) => c.id)
+      const next = arrayMove(
+        ids,
+        ids.indexOf(dragged.id),
+        ids.indexOf(parse(over.id).id)
+      )
+      const byId = new Map(board.columns.map((c) => [c.id, c]))
+      void mutate(
+        "/api/board",
+        {
+          ...board,
+          columns: next.map((id, i) => ({ ...byId.get(id)!, position: i })),
+        },
+        { revalidate: false }
+      )
+      void act(() => api.reorderColumns(next))
+      return
+    }
+
+    const col = containerOf(a.id, map)
+    if (Number.isNaN(col)) return
+    let order = map[col]
+    const overParsed = parse(over.id)
+    if (
+      overParsed.kind === "task" &&
+      overParsed.id !== dragged.id &&
+      order.includes(overParsed.id)
+    ) {
+      order = arrayMove(
+        order,
+        order.indexOf(dragged.id),
+        order.indexOf(overParsed.id)
+      )
+    }
+    const index = order.indexOf(dragged.id)
+    const original = tasksById.get(dragged.id)
+    if (original?.column_id === col && original.position === index) return
+
+    // Optimistic: rewrite positions/columns locally, then confirm with the server.
+    const done = board.columns.find((c) => c.id === col)?.is_done
+    const nextTasks: Task[] = board.tasks.map((t) => {
+      for (const [c, ids] of Object.entries({ ...map, [col]: order })) {
+        const i = ids.indexOf(t.id)
+        if (i !== -1) {
+          const moved = t.id === dragged.id
+          return {
+            ...t,
+            column_id: Number(c),
+            position: i,
+            done_at: moved
+              ? done
+                ? (t.done_at ?? new Date().toISOString())
+                : null
+              : t.done_at,
+          }
+        }
+      }
+      return t
+    })
+    void mutate(
+      "/api/board",
+      { ...board, tasks: nextTasks },
+      { revalidate: false }
+    )
+    void act(() => api.moveTask(dragged.id, col, index))
+  }
+
+  const activeTask =
+    active?.kind === "task" ? tasksById.get(active.id) : undefined
+
+  return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={collisions}
+      onDragStart={onDragStart}
+      onDragOver={onDragOver}
+      onDragEnd={onDragEnd}
+      onDragCancel={() => (setActive(null), setLive(null))}
+    >
+      <SortableContext
+        items={columnIds}
+        strategy={horizontalListSortingStrategy}
+      >
+        <div className="flex w-max items-start gap-5">
+          {board.columns.map((c) => (
+            <BoardColumn
+              key={c.id}
+              column={c}
+              tasks={(containers[c.id] ?? [])
+                .map((id) => tasksById.get(id)!)
+                .filter(Boolean)}
+              onOpenTask={onOpenTask}
+              canDelete={board.columns.length > 1}
+            />
+          ))}
+        </div>
+      </SortableContext>
+      <DragOverlay
+        dropAnimation={{
+          duration: 220,
+          easing: "cubic-bezier(0.18, 0.9, 0.22, 1.08)",
+        }}
+      >
+        {activeTask && (
+          <div
+            className={tone === "night" ? "tone-night w-[276px]" : "w-[276px]"}
+          >
+            <TaskCard
+              task={activeTask}
+              overlay
+              done={
+                !!board.columns.find(
+                  (c) =>
+                    c.id === containerOf(taskKey(activeTask.id), containers)
+                )?.is_done
+              }
+            />
+          </div>
+        )}
+      </DragOverlay>
+    </DndContext>
+  )
+}
