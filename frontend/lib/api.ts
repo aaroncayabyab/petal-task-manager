@@ -2,6 +2,7 @@
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? ""
 
+/** Presets are blush, sage, navy and black; the rest come from older versions (lib/themes). */
 export type Theme =
   "blush" | "lavender" | "sage" | "peach" | "navy" | "black" | "plum" | "forest"
 export type Mode = "light" | "dark" | "system"
@@ -13,6 +14,8 @@ export type Logo = "flower" | "bunny" | "butterfly" | "bow"
 export interface Settings {
   name: string
   theme: Theme
+  /** A custom "#rrggbb" theme colour; overrides `theme` when set. */
+  accent_color: string | null
   mode: Mode
   logo: Logo
   onboarded: boolean
@@ -57,6 +60,8 @@ export interface Column {
   name: string
   position: number
   is_done: boolean
+  /** "#rrggbb" for the header dot; null follows the theme accent. */
+  color: string | null
 }
 
 export interface Attachment {
@@ -79,6 +84,7 @@ export interface Task {
   archived_at: string | null
   attachments: Attachment[]
   subtasks: Subtask[]
+  tags: Tag[]
 }
 
 export interface Subtask {
@@ -86,11 +92,28 @@ export interface Subtask {
   text: string
   done: boolean
   position: number
+  items: SubtaskItem[]
+}
+
+/** A checklist line under a subtask. */
+export interface SubtaskItem {
+  id: number
+  text: string
+  done: boolean
+  position: number
+}
+
+export interface Tag {
+  id: number
+  name: string
+  color: string
+  position: number
 }
 
 export interface Board {
   columns: Column[]
   tasks: Task[]
+  tags: Tag[]
 }
 
 export interface Today {
@@ -171,7 +194,7 @@ export const api = {
 
   addColumn: (name: string) =>
     request<Column>("/api/columns", json("POST", { name })),
-  updateColumn: (id: number, patch: { name?: string; is_done?: true }) =>
+  updateColumn: (id: number, patch: { name?: string; color?: string | null }) =>
     request<Column>(`/api/columns/${id}`, json("PATCH", patch)),
   deleteColumn: (id: number) =>
     request<void>(`/api/columns/${id}`, { method: "DELETE" }),
@@ -190,6 +213,9 @@ export const api = {
   ) => request<Task>(`/api/tasks/${id}`, json("PATCH", patch)),
   moveTask: (id: number, column_id: number, index: number) =>
     request<Task>(`/api/tasks/${id}/move`, json("POST", { column_id, index })),
+  /** Skip the day in Done: archive a finished task now. */
+  archiveTask: (id: number) =>
+    request<Task>(`/api/tasks/${id}/archive`, { method: "POST" }),
   restoreTask: (id: number) =>
     request<Task>(`/api/tasks/${id}/restore`, { method: "POST" }),
   deleteTask: (id: number) =>
@@ -217,4 +243,24 @@ export const api = {
       `/api/tasks/${taskId}/subtasks/order`,
       json("PUT", { ids })
     ),
+
+  addSubtaskItem: (subtaskId: number, text: string) =>
+    request<SubtaskItem>(
+      `/api/subtasks/${subtaskId}/items`,
+      json("POST", { text })
+    ),
+  updateSubtaskItem: (id: number, patch: { text?: string; done?: boolean }) =>
+    request<SubtaskItem>(`/api/subtask-items/${id}`, json("PATCH", patch)),
+  deleteSubtaskItem: (id: number) =>
+    request<void>(`/api/subtask-items/${id}`, { method: "DELETE" }),
+
+  /** Creates a tag, or returns the existing one with that name (ignoring case). */
+  addTag: (name: string, color?: string) =>
+    request<Tag>("/api/tags", json("POST", { name, color })),
+  updateTag: (id: number, patch: { name?: string; color?: string }) =>
+    request<Tag>(`/api/tags/${id}`, json("PATCH", patch)),
+  deleteTag: (id: number) =>
+    request<void>(`/api/tags/${id}`, { method: "DELETE" }),
+  setTaskTags: (taskId: number, ids: number[]) =>
+    request<Task>(`/api/tasks/${taskId}/tags`, json("PUT", { ids })),
 }

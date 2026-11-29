@@ -4,7 +4,11 @@ import { useSyncExternalStore } from "react"
 
 import type { Language } from "../api"
 import { useSettings } from "../hooks"
-import { THEME_STORAGE_KEY } from "../themes"
+import {
+  applyTheme,
+  THEME_STORAGE_KEY,
+  THEME_VARS_STORAGE_KEY,
+} from "../themes"
 import { en, type Messages } from "./en"
 import { es } from "./es"
 import { it } from "./it"
@@ -53,8 +57,9 @@ export function forgetLocalPreferences() {
   try {
     localStorage.removeItem(STORAGE_KEY)
     localStorage.removeItem(THEME_STORAGE_KEY)
+    localStorage.removeItem(THEME_VARS_STORAGE_KEY)
   } catch {}
-  document.documentElement.dataset.theme = "blush"
+  applyTheme({ kind: "preset", theme: "blush" })
 }
 
 /** Best match for the system's preferred languages, else English. */

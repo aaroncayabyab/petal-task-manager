@@ -54,11 +54,14 @@ export function TaskNotes({
   value,
   onSave,
   onDraft,
+  readOnly,
 }: {
   value: string
-  onSave: (markdown: string) => Promise<unknown>
+  onSave?: (markdown: string) => Promise<unknown>
   /** The unsaved notes while editing (null otherwise), so closing the task can keep them. */
-  onDraft: (markdown: string | null) => void
+  onDraft?: (markdown: string | null) => void
+  /** Only the formatted preview, with working links (archived tasks). */
+  readOnly?: boolean
 }) {
   const t = useT()
   const [editing, setEditing] = useState(false)
@@ -104,7 +107,7 @@ export function TaskNotes({
       },
     },
     onUpdate: ({ editor }) => {
-      if (editor.isEditable) draft.current(toMarkdown(editor))
+      if (editor.isEditable) draft.current?.(toMarkdown(editor))
     },
   })
 
@@ -118,7 +121,7 @@ export function TaskNotes({
   }, [editor, editing, value])
 
   const startEditing = (at?: { x: number; y: number }) => {
-    if (!editor) return
+    if (!editor || readOnly) return
     // Where the click landed, measured before the toolbar appears and shifts the text.
     const pos = at && editor.view.posAtCoords({ left: at.x, top: at.y })?.pos
     editor.setEditable(true)
@@ -132,13 +135,13 @@ export function TaskNotes({
     editor?.setEditable(false)
     setEditing(false)
     setLinkForm(null)
-    draft.current(null)
+    draft.current?.(null)
   }
   const save = async () => {
     if (!editor || saving) return
     setSaving(true)
     try {
-      await onSave(toMarkdown(editor))
+      await onSave?.(toMarkdown(editor))
       finish()
     } finally {
       setSaving(false)
@@ -182,7 +185,7 @@ export function TaskNotes({
         >
           <FileText size={16} strokeWidth={2.4} /> {t.task.notes}
         </span>
-        {!editing && (
+        {!editing && !readOnly && (
           <button
             type="button"
             onMouseDown={(e) => e.preventDefault()} // keep focus free for the editor
@@ -201,6 +204,7 @@ export function TaskNotes({
           "surface relative rounded-[24px]",
           editing && "ring-2 ring-[var(--ink)]",
           !editing &&
+            !readOnly &&
             "cursor-text transition-colors hover:bg-[var(--surface-hover)]"
         )}
         // Preview: a click edits at that spot, except on a link, which opens it.

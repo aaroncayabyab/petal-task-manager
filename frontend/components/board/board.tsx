@@ -4,6 +4,10 @@
  * Drag and drop for the board. Tasks move within and across columns; columns reorder
  * horizontally. While a drag is live we keep a local `containers` map so cards visibly
  * hop between columns; on drop we send one move to the API and refresh.
+ *
+ * Working columns keep dated tasks on top, soonest first (the server orders them the same
+ * way), so dragging only rearranges undated cards; a dated card settles into its date slot.
+ * `matches` hides cards that don't fit the search/tag filter; moves still count every task.
  */
 
 import {
@@ -42,22 +46,37 @@ const parse = (key: string | number) => {
   return { kind: kind as "task" | "col", id: Number(id) }
 }
 
-function toContainers(board: BoardData): Containers {
+/** Dated tasks first, soonest on top; undated ones keep their order (the sort is stable). */
+/** Keep in step with `by_due_date` in backend/src/petal/ordering.py. */
+function byDueDate(ids: number[], tasks: Map<number, Task>): number[] {
+  // ISO dates sort as text; "~" sorts after any digit, so undated tasks go last.
+  const key = (id: number) => tasks.get(id)?.due_date ?? "~"
+  return [...ids].sort((a, b) =>
+    key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0
+  )
+}
+
+function toContainers(board: BoardData, tasks: Map<number, Task>): Containers {
   const out: Containers = Object.fromEntries(
     board.columns.map((c) => [c.id, [] as number[]])
   )
   for (const t of [...board.tasks].sort((a, b) => a.position - b.position)) {
     if (t.column_id != null) out[t.column_id]?.push(t.id)
   }
+  for (const c of board.columns)
+    if (!c.is_done) out[c.id] = byDueDate(out[c.id], tasks)
   return out
 }
 
 export function Board({
   board,
   onOpenTask,
+  matches,
 }: {
   board: BoardData
   onOpenTask: (id: number) => void
+  /** The search/tag filter; cards it rejects are hidden. */
+  matches?: (task: Task) => boolean
 }) {
   const tone = useTone()
   const [live, setLive] = useState<Containers | null>(null)
@@ -65,10 +84,13 @@ export function Board({
     kind: "task" | "col"
     id: number
   } | null>(null)
-  const containers = useMemo(() => live ?? toContainers(board), [live, board])
   const tasksById = useMemo(
     () => new Map(board.tasks.map((t) => [t.id, t])),
     [board.tasks]
+  )
+  const containers = useMemo(
+    () => live ?? toContainers(board, tasksById),
+    [live, board, tasksById]
   )
   const columnIds = board.columns.map((c) => columnKey(c.id))
 
@@ -111,7 +133,7 @@ export function Board({
 
   const onDragStart = ({ active }: DragStartEvent) => {
     setActive(parse(active.id))
-    setLive(toContainers(board))
+    setLive(toContainers(board, tasksById))
   }
 
   const onDragOver = ({ active, over }: DragOverEvent) => {
@@ -182,12 +204,15 @@ export function Board({
         order.indexOf(overParsed.id)
       )
     }
+    const done = board.columns.find((c) => c.id === col)?.is_done
+    if (!done) order = byDueDate(order, tasksById) // a dated card snaps to its date slot
     const index = order.indexOf(dragged.id)
     const original = tasksById.get(dragged.id)
-    if (original?.column_id === col && original.position === index) return
+    const before = toContainers(board, tasksById)[col] ?? []
+    if (original?.column_id === col && before.indexOf(dragged.id) === index)
+      return
 
     // Optimistic: rewrite positions/columns locally, then confirm with the server.
-    const done = board.columns.find((c) => c.id === col)?.is_done
     const nextTasks: Task[] = board.tasks.map((t) => {
       for (const [c, ids] of Object.entries({ ...map, [col]: order })) {
         const i = ids.indexOf(t.id)
@@ -232,17 +257,27 @@ export function Board({
         strategy={horizontalListSortingStrategy}
       >
         <div className="flex w-max items-start gap-5">
-          {board.columns.map((c) => (
-            <BoardColumn
-              key={c.id}
-              column={c}
-              tasks={(containers[c.id] ?? [])
-                .map((id) => tasksById.get(id)!)
-                .filter(Boolean)}
-              onOpenTask={onOpenTask}
-              canDelete={board.columns.length > 1}
-            />
-          ))}
+          {board.columns.map((c) => {
+            const all = (containers[c.id] ?? [])
+              .map((id) => tasksById.get(id)!)
+              .filter(Boolean)
+            // Deleting a column moves its tasks where the server will: the first other
+            // column that isn't Done.
+            const moveTo =
+              board.columns.find((o) => o.id !== c.id && !o.is_done) ??
+              board.columns.find((o) => o.id !== c.id)
+            return (
+              <BoardColumn
+                key={c.id}
+                column={c}
+                tasks={matches ? all.filter(matches) : all}
+                total={all.length}
+                moveTo={moveTo?.name}
+                onOpenTask={onOpenTask}
+                canDelete={board.columns.length > 1}
+              />
+            )
+          })}
         </div>
       </SortableContext>
       <DragOverlay

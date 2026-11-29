@@ -96,25 +96,32 @@ Dockerfile  two stages: Node builds the frontend, Python serves everything on :8
   for a fixed language, or pick one just for today in Settings). Languages live in
   `frontend/lib/greetings.ts`.
 - **Welcome**: a full-page welcome on first launch asks your language first
-  (defaulting to your Mac's), then a colour theme, then your name (optional).
+  (defaulting to your Mac's), then a colour theme (a preset or any colour you pick), then
+  your name (optional).
 - **Reset** (Settings): after an "are you sure?" prompt, deletes all to-dos, tasks, columns,
   attachments and settings, and returns to the welcome screen.
 - **Languages**: the whole interface is available in English, Español, 한국어, Tagalog,
   Italiano, Português and 中文 (Settings → Language). Strings live in `frontend/lib/i18n/`,
   with `en.ts` as the typed source of truth, so a missing translation is a type error.
-- **To-do**: open items persist, so they carry over each day. Checked items go to Completed.
-- **Board**: editable columns; tasks have rich notes (saved as Markdown, with a preview and an
-  editor), a due date, optional subtasks and attachments (any file, 25 MB each). Everything
-  but the notes saves as you go. Tasks move to Completed automatically after 24 hours in the Done column.
+- **To-do**: open items persist, so they carry over each day. Checked items go to Archived.
+- **Board**: editable columns, each with its own dot colour (deleting one asks first); tasks
+  have rich notes (saved as Markdown, with a preview and an editor), a due date, tags,
+  optional subtasks (each with an optional, collapsible checklist) and attachments (any file,
+  25 MB each). Everything but the notes saves as you go. Dated tasks sit at the top of their
+  column, soonest first. Search titles and filter by tags (Filter) above the board. The open
+  task's window can be dragged aside by its grip. Tasks move to Archived automatically after
+  24 hours in the Done column, or straight away with Archive now.
+- **Archived**: finished to-dos and tasks; an archived task opens read-only, to restore or
+  delete for good.
 - **Attachment viewer**: images, PDFs, Word (.docx) and text files (.txt, .md, .csv, .json,
   code, and .html shown as source) open in-app; ← → steps through a task's files. Everything
   else downloads. Files live in `attachments/` next to `petal.db` in the data folder.
-- **Settings**: name, language, greeting language, colour theme (Blush rose, Lavender, Sage,
-  Peach, Navy, Black, Plum, Forest), logo (Flower, Bunny, Butterfly, Bow; drawn in
+- **Settings**: name, language, greeting language, colour theme (Blush rose, Sage, Navy, Black,
+  or a custom colour from the in-app picker; deep colours get a dark background), logo (Flower, Bunny, Butterfly, Bow; drawn in
   `frontend/components/petal-mark.tsx`), light/dark/system, darken with the time of day,
   cute touches, Focus, reminders, and Reset.
-  Add a theme with one CSS block in `frontend/app/globals.css` plus an entry in
-  `frontend/lib/themes.ts`.
+  Add a preset theme with one CSS block in `frontend/app/globals.css` plus an entry in
+  `frontend/lib/themes.ts`; custom colours use the `[data-theme="custom"]` blocks there.
 
 ## Tests
 

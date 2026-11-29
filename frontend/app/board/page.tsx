@@ -5,10 +5,17 @@ import { Suspense, useEffect, useRef, useState } from "react"
 import { useSearchParams } from "next/navigation"
 
 import { Board } from "@/components/board/board"
+import {
+  BoardFilterBar,
+  isFiltering,
+  NO_FILTER,
+  taskMatches,
+  type BoardFilter,
+} from "@/components/board/board-filter"
 import { TaskDialog } from "@/components/board/task-dialog"
 import { PageHeader } from "@/components/page-header"
 import { InlineAdd } from "@/components/ui/inline-add"
-import { api } from "@/lib/api"
+import { api, type Task } from "@/lib/api"
 import { act, useBoard } from "@/lib/hooks"
 import { useT } from "@/lib/i18n"
 
@@ -16,6 +23,11 @@ export default function BoardPage() {
   const { data: board } = useBoard()
   const [openId, setOpenId] = useState<number | null>(null)
   const [adding, setAdding] = useState(false)
+  // The search/tag filter lives here, so it clears when you leave the board.
+  const [filter, setFilter] = useState<BoardFilter>(NO_FILTER)
+  const matches = isFiltering(filter)
+    ? (task: Task) => taskMatches(task, filter)
+    : undefined
   const t = useT()
   const openTask = board?.tasks.find((task) => task.id === openId)
   const scroller = useRef<HTMLDivElement>(null)
@@ -67,6 +79,20 @@ export default function BoardPage() {
         )}
       </div>
 
+      {board && (
+        <div className="mx-auto mt-6 max-w-[1248px] px-6">
+          <BoardFilterBar
+            filter={filter}
+            onChange={setFilter}
+            tags={board.tags}
+            shown={
+              matches ? board.tasks.filter(matches).length : board.tasks.length
+            }
+            total={board.tasks.length}
+          />
+        </div>
+      )}
+
       {/* Full window width so columns scroll to the window edge instead of being sliced at
           the content width; the padding lines the first column up with the header. No
           mask/opacity here: it would become the panes' backdrop root and flatten their blur. */}
@@ -74,7 +100,9 @@ export default function BoardPage() {
         ref={scroller}
         className="board-scroll pane-scroll mt-4 -mb-20 overflow-x-auto pt-4 pb-36"
       >
-        {board && <Board board={board} onOpenTask={setOpenId} />}
+        {board && (
+          <Board board={board} onOpenTask={setOpenId} matches={matches} />
+        )}
       </div>
 
       {openTask && board && (
@@ -82,6 +110,7 @@ export default function BoardPage() {
           key={openTask.id}
           task={openTask}
           columns={board.columns}
+          tags={board.tags}
           onClose={() => setOpenId(null)}
         />
       )}

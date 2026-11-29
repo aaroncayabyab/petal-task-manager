@@ -1,7 +1,7 @@
 "use client"
 
 import {
-  CircleCheckBig,
+  Archive,
   House,
   ListTodo,
   SquareKanban,
@@ -19,14 +19,14 @@ import { useTone } from "./scene/use-grade"
 
 const LINKS: {
   href: string
-  key: "home" | "todo" | "board" | "focus" | "completed"
+  key: "home" | "todo" | "board" | "focus" | "archived"
   Icon: LucideIcon
 }[] = [
   { href: "/", key: "home", Icon: House },
   { href: "/todo/", key: "todo", Icon: ListTodo },
   { href: "/board/", key: "board", Icon: SquareKanban },
   { href: "/focus/", key: "focus", Icon: Timer },
-  { href: "/completed/", key: "completed", Icon: CircleCheckBig },
+  { href: "/archived/", key: "archived", Icon: Archive },
 ]
 
 /** The floating capsule: the logo (chosen in Settings) and the pages. Settings live bottom-right. */

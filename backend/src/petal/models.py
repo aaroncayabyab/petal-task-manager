@@ -34,6 +34,9 @@ def Text(max_length: int):
     return Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=max_length)]
 
 
+# A colour as "#rrggbb".
+Hex = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")]
+
 # A 24-hour local time, "HH:MM".
 ClockTime = Annotated[str, StringConstraints(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
 
@@ -42,7 +45,8 @@ def _ts(**kw):
     return Field(default=None, sa_type=UTCDateTime, **kw)
 
 
-# Light themes, then dark ones (a deep background with a soft accent).
+# The preset themes the app offers are blush, sage, navy and black; the others are kept so
+# older databases stay valid (the frontend shows them as the matching custom colour).
 Theme = Literal["blush", "lavender", "sage", "peach", "navy", "black", "plum", "forest"]
 Mode = Literal["light", "dark", "system"]
 # Interface and greeting languages, in rotation order (the frontend holds the text).
@@ -59,6 +63,7 @@ class Settings(SQLModel, table=True):
     id: int = Field(default=1, primary_key=True)
     name: str = "lovely"
     theme: str = "blush"
+    accent_color: str | None = None  # a custom "#rrggbb" theme colour; overrides `theme`
     mode: str = "system"
     logo: str = "flower"  # the mark in the nav and around the app
     onboarded: bool = False  # the one-off welcome page has been completed
@@ -90,6 +95,7 @@ class Settings(SQLModel, table=True):
 class SettingsRead(SQLModel):
     name: str
     theme: Theme
+    accent_color: str | None
     mode: Mode
     logo: Logo
     onboarded: bool
@@ -117,6 +123,7 @@ class SettingsRead(SQLModel):
 class SettingsUpdate(SQLModel):
     name: Text(60) | None = None
     theme: Theme | None = None
+    accent_color: Hex | None = None
     mode: Mode | None = None
     logo: Logo | None = None
     onboarded: bool | None = None
@@ -140,8 +147,8 @@ class SettingsUpdate(SQLModel):
     reminder_morning: ClockTime | None = None
     reminder_evening: ClockTime | None = None
 
-    # Only the "just for today" pair may be cleared with an explicit null.
-    NULLABLE: ClassVar[tuple[str, ...]] = ("greeting_today", "greeting_today_date")
+    # Only these may be cleared with an explicit null.
+    NULLABLE: ClassVar[tuple[str, ...]] = ("greeting_today", "greeting_today_date", "accent_color")
 
 
 # ---------- todos ----------
@@ -182,6 +189,7 @@ class BoardColumn(SQLModel, table=True):
     name: str
     position: int = 0
     is_done: bool = False
+    color: str | None = None  # "#rrggbb" for the header dot; None follows the theme accent
 
 
 class ColumnCreate(SQLModel):
@@ -189,8 +197,11 @@ class ColumnCreate(SQLModel):
 
 
 class ColumnUpdate(SQLModel):
+    """Rename or recolour a column. The board always has its one done column (the starter
+    "Done"); which column that is can't be changed."""
+
     name: Text(60) | None = None
-    is_done: Literal[True] | None = None  # you can only *make* a column the done column
+    color: Hex | None = None  # an explicit null goes back to the theme accent
 
 
 class ColumnRead(SQLModel):
@@ -198,6 +209,7 @@ class ColumnRead(SQLModel):
     name: str
     position: int
     is_done: bool
+    color: str | None
 
 
 class Task(SQLModel, table=True):
@@ -260,10 +272,74 @@ class SubtaskUpdate(SQLModel):
     done: bool | None = None
 
 
+class SubtaskItem(SQLModel, table=True):
+    """An optional checklist line under a subtask."""
+
+    __tablename__ = "subtask_item"
+
+    id: int | None = Field(default=None, primary_key=True)
+    subtask_id: int = Field(foreign_key="subtask.id", index=True)
+    text: str
+    done: bool = False
+    position: int = 0
+    created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime)
+
+
+class SubtaskItemCreate(SQLModel):
+    text: Text(200)
+
+
+class SubtaskItemUpdate(SQLModel):
+    text: Text(200) | None = None
+    done: bool | None = None
+
+
+class SubtaskItemRead(SQLModel):
+    id: int
+    text: str
+    done: bool
+    position: int
+
+
 class SubtaskRead(SQLModel):
     id: int
     text: str
     done: bool
+    position: int
+    items: list[SubtaskItemRead] = []
+
+
+class Tag(SQLModel, table=True):
+    """A label for board tasks, shared across the board."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    name: str
+    color: str
+    position: int = 0
+    created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime)
+
+
+class TaskTag(SQLModel, table=True):
+    __tablename__ = "task_tag"
+
+    task_id: int = Field(foreign_key="task.id", primary_key=True)
+    tag_id: int = Field(foreign_key="tag.id", primary_key=True, index=True)
+
+
+class TagCreate(SQLModel):
+    name: Text(30)
+    color: Hex | None = None  # picked from a soft palette when omitted
+
+
+class TagUpdate(SQLModel):
+    name: Text(30) | None = None
+    color: Hex | None = None
+
+
+class TagRead(SQLModel):
+    id: int
+    name: str
+    color: str
     position: int
 
 
@@ -291,11 +367,13 @@ class TaskRead(SQLModel):
     archived_at: datetime | None
     attachments: list[AttachmentRead] = []
     subtasks: list[SubtaskRead] = []
+    tags: list[TagRead] = []
 
 
 class BoardRead(SQLModel):
     columns: list[ColumnRead]
     tasks: list[TaskRead]
+    tags: list[TagRead] = []
 
 
 class TodayRead(SQLModel):

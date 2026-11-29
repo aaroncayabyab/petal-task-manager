@@ -75,12 +75,7 @@
 }
 
 /* ---- Dark themes: deep washes of their own hue (Light a touch brighter than Dark) ---- */
-:is(
-    [data-theme="navy"],
-    [data-theme="black"],
-    [data-theme="plum"],
-    [data-theme="forest"]
-  )
+:is([data-theme="navy"], [data-theme="black"], [data-theme="custom-deep"])
   .scene-theme::before {
   background:
     var(--grain),
@@ -105,12 +100,7 @@
       oklch(0.22 var(--wash-c) var(--wash-h))
     );
 }
-:is(
-    [data-theme="navy"],
-    [data-theme="black"],
-    [data-theme="plum"],
-    [data-theme="forest"]
-  )
+:is([data-theme="navy"], [data-theme="black"], [data-theme="custom-deep"])
   .scene-theme::after {
   background:
     var(--grain),

@@ -3,7 +3,7 @@
 import { useTheme } from "next-themes"
 
 import { useSettings, useTimeOfDay } from "@/lib/hooks"
-import { isDarkTheme } from "@/lib/themes"
+import { isDeep, lookOf } from "@/lib/themes"
 
 export type Tone = "day" | "night"
 
@@ -15,7 +15,7 @@ export type Tone = "day" | "night"
 export function useSceneTone(): Tone {
   const { data } = useSettings()
   const tod = useTimeOfDay()
-  if (isDarkTheme(data?.theme)) return "night"
+  if (data && isDeep(lookOf(data))) return "night"
   return data?.dim_with_time && tod === "night" ? "night" : "day"
 }
 

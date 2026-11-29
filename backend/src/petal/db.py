@@ -8,7 +8,19 @@ from sqlalchemy import Engine, event
 from sqlmodel import Session, SQLModel, create_engine, select
 
 from . import config
-from .models import Attachment, BoardColumn, FocusSession, Settings, Subtask, Task, Todo, utcnow
+from .models import (
+    Attachment,
+    BoardColumn,
+    FocusSession,
+    Settings,
+    Subtask,
+    SubtaskItem,
+    Tag,
+    Task,
+    TaskTag,
+    Todo,
+    utcnow,
+)
 from .ordering import reindex, tasks_in
 
 DEFAULT_COLUMNS = [("Not Started", False), ("In Progress", False), ("Done", True)]
@@ -55,6 +67,8 @@ _ADDED_COLUMNS = [
     ("settings", "reminder_morning_sent", "DATE", "NULL"),
     ("settings", "reminder_evening_sent", "DATE", "NULL"),
     ("settings", "logo", "VARCHAR", "'flower'"),
+    ("settings", "accent_color", "VARCHAR", "NULL"),
+    ("board_column", "color", "VARCHAR", "NULL"),
 ]
 
 
@@ -98,7 +112,8 @@ def reset_all(session: Session) -> None:
 
     Petal comes back exactly as on first launch, starting at the welcome screen.
     """
-    for model in (FocusSession, Attachment, Subtask, Task, Todo, BoardColumn, Settings):  # children first
+    children_first = (FocusSession, Attachment, SubtaskItem, Subtask, TaskTag, Tag, Task, Todo, BoardColumn, Settings)
+    for model in children_first:
         for row in session.exec(select(model)).all():
             session.delete(row)
     session.commit()

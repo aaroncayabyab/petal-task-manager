@@ -18,7 +18,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
-import { CircleCheckBig, GripVertical, Pencil, Trash2 } from "lucide-react"
+import { Archive, GripVertical, Pencil, Trash2 } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
 import { mutate } from "swr"
@@ -32,13 +32,12 @@ import { IconButton } from "@/components/ui/icon-button"
 import { InlineEdit } from "@/components/ui/inline-edit"
 import { useCompletion } from "@/lib/actions"
 import { api, type Todo } from "@/lib/api"
-import { act, useArchive, useTodos } from "@/lib/hooks"
+import { act, useTodos } from "@/lib/hooks"
 import { useT } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 
 export default function TodoPage() {
   const { data: todos } = useTodos()
-  const { data: archive } = useArchive()
   const { leaving, completeTodo } = useCompletion()
   const t = useT()
   const sensors = useSensors(
@@ -55,7 +54,6 @@ export default function TodoPage() {
     void act(() => api.reorderTodos(next.map((t) => t.id)))
   }
 
-  const finished = archive?.todos.length ?? 0
 
   return (
     <section className="mx-auto max-w-[1248px] px-6 pt-[124px] pb-16 lg:grid lg:grid-cols-12 lg:gap-x-6">
@@ -113,11 +111,11 @@ export default function TodoPage() {
         </div>
 
         <Link
-          href="/completed/"
+          href="/archived/"
           className="btn-ghost mt-5 inline-flex h-11 items-center gap-2 self-start rounded-full px-4 text-[15px] font-semibold"
         >
-          <CircleCheckBig size={17} strokeWidth={2.3} />
-          {finished > 0 ? t.todo.seeFinished(finished) : t.todo.finished}
+          <Archive size={17} strokeWidth={2.3} />
+          {t.todo.finished}
         </Link>
       </Pane>
     </section>
@@ -152,7 +150,7 @@ function TodoRow({
         "group flex min-h-13 items-center gap-2 rounded-[18px] py-1.5 pr-1.5 pl-0.5 transition-colors",
         isDragging
           ? "surface z-10"
-          : "hover:bg-[color-mix(in_srgb,var(--surface)_55%,transparent)]",
+          : "hover:bg-[color-mix(in_srgb,var(--surface)_60%,transparent)]",
         leaving && "leaving"
       )}
     >

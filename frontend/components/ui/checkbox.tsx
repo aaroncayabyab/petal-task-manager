@@ -4,27 +4,62 @@ import { Check } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
-/** A round, soft checkbox that blooms when ticked. */
+/**
+ * A round, soft checkbox that blooms when ticked. `readOnly` draws the same tick without a
+ * button, for things that can't change (archived tasks).
+ */
 export function Checkbox({
   checked,
   onChange,
   label,
   className,
+  readOnly,
+  square,
 }: {
   checked: boolean
-  onChange: (checked: boolean) => void
+  onChange?: (checked: boolean) => void
   label: string
   className?: string
+  readOnly?: boolean
+  /** A smaller square tick, for checklist lines under a (round) subtask or to-do. */
+  square?: boolean
 }) {
+  const shape = square ? "size-5 rounded-[6px]" : "size-6 rounded-full"
+  if (readOnly)
+    return (
+      <span
+        role="checkbox"
+        aria-checked={checked}
+        aria-disabled="true"
+        aria-label={label}
+        className={cn(
+          "grid shrink-0 place-items-center border-2",
+          shape,
+          checked
+            ? "border-accent-deep bg-accent"
+            : "border-[color-mix(in_srgb,var(--ink)_45%,transparent)]",
+          className
+        )}
+      >
+        {checked && (
+          <Check
+            size={square ? 12 : 14}
+            strokeWidth={3.4}
+            className="text-ink"
+          />
+        )}
+      </span>
+    )
   return (
     <button
       type="button"
       role="checkbox"
       aria-checked={checked}
       aria-label={label}
-      onClick={() => onChange(!checked)}
+      onClick={() => onChange?.(!checked)}
       className={cn(
-        "group/check relative grid size-6 shrink-0 place-items-center rounded-full border-2 transition-all duration-200",
+        "group/check relative grid shrink-0 place-items-center border-2 transition-all duration-200",
+        shape,
         checked
           ? "scale-110 border-accent-deep bg-accent"
           : "border-[color-mix(in_srgb,var(--ink)_45%,transparent)] hover:border-accent-deep hover:bg-accent-soft",
@@ -32,7 +67,7 @@ export function Checkbox({
       )}
     >
       <Check
-        size={14}
+        size={square ? 12 : 14}
         strokeWidth={3.4}
         className={cn(
           "text-ink transition-all duration-200",

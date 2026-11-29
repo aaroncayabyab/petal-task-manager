@@ -1,6 +1,7 @@
 """Keeping `position` dense (0..n-1) for todos, columns and the tasks in each column."""
 
 from collections.abc import Sequence
+from datetime import date
 from typing import Protocol, TypeVar
 
 from sqlmodel import Session, col, select
@@ -37,3 +38,10 @@ def tasks_in(session: Session, column_id: int, exclude: int | None = None) -> li
     if exclude is not None:
         q = q.where(Task.id != exclude)
     return list(session.exec(q.order_by(col(Task.position), col(Task.id))))
+
+
+def by_due_date(tasks: Sequence[Task]) -> list[Task]:
+    """Board order inside a working column: dated tasks first, soonest (so overdue) at the
+    top; undated tasks keep their hand-made order below. The sort is stable, so tasks due
+    the same day keep their relative order too."""
+    return sorted(tasks, key=lambda t: (t.due_date is None, t.due_date or date.min))

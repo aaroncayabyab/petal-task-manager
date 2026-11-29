@@ -6,7 +6,7 @@
  * Shown until it's completed or skipped, and again after Settings → Reset.
  */
 
-import { ArrowLeft, ArrowRight, Check } from "lucide-react"
+import { ArrowLeft, ArrowRight } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { mutate } from "swr"
 
@@ -16,17 +16,17 @@ import {
   type Board,
   type Language,
   type Settings,
-  type Theme,
 } from "@/lib/api"
 import { LANGUAGES } from "@/lib/greetings"
 import { act } from "@/lib/hooks"
 import { LOCALES, MESSAGES, rememberLanguage, systemLanguage } from "@/lib/i18n"
-import { applyTheme, THEMES } from "@/lib/themes"
+import { applyTheme, lookOf, lookPatch, type Look } from "@/lib/themes"
 import { cn } from "@/lib/utils"
 import { Pane } from "./glass"
 import { LanguagePicker } from "./language-picker"
 import { PetalMark } from "./petal-mark"
 import { useSceneTone } from "./scene/use-grade"
+import { ThemePicker } from "./theme-picker"
 
 const STEPS = ["language", "theme", "name"] as const
 
@@ -34,7 +34,7 @@ export function Welcome({ settings }: { settings: Settings }) {
   const [step, setStep] = useState(0)
   const [name, setName] = useState("")
   const [lang, setLang] = useState<Language>(() => systemLanguage())
-  const [theme, setTheme] = useState<Theme>(settings.theme)
+  const [look, setLook] = useState<Look>(() => lookOf(settings))
   const body = useRef<HTMLDivElement>(null)
   const tone = useSceneTone()
   const t = MESSAGES[lang]
@@ -47,11 +47,13 @@ export function Welcome({ settings }: { settings: Settings }) {
   // reads the theme (text on the backdrop, glass polarity) follows the preview, e.g. white
   // text on Navy. Nothing is saved until the welcome is finished.
   useEffect(() => {
-    applyTheme(theme)
-    void mutate("/api/settings", (s?: Settings) => (s ? { ...s, theme } : s), {
-      revalidate: false,
-    })
-  }, [theme])
+    applyTheme(look)
+    void mutate(
+      "/api/settings",
+      (s?: Settings) => (s ? { ...s, ...lookPatch(look) } : s),
+      { revalidate: false }
+    )
+  }, [look])
 
   // Each step starts with its first control focused (the field, or the selected choice).
   useEffect(() => {
@@ -81,7 +83,8 @@ export function Welcome({ settings }: { settings: Settings }) {
 
   const next = () => {
     // The name is optional: left blank, Petal keeps its default ("lovely").
-    if (last) finish({ theme, ...(name.trim() && { name: name.trim() }) })
+    if (last)
+      finish({ ...lookPatch(look), ...(name.trim() && { name: name.trim() }) })
     else setStep((s) => s + 1)
   }
 
@@ -183,39 +186,13 @@ export function Welcome({ settings }: { settings: Settings }) {
                   <h2 className="text-[22px] font-semibold tracking-[-0.02em]">
                     {t.welcome.theme}
                   </h2>
-                  <div
-                    role="radiogroup"
-                    aria-label={t.welcome.theme}
-                    className="grid grid-cols-2 gap-2.5"
-                  >
-                    {THEMES.map((th) => (
-                      <button
-                        key={th.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={theme === th.id}
-                        onClick={() => setTheme(th.id)}
-                        className={cn(
-                          "surface flex h-16 items-center gap-3 rounded-[22px] px-4 text-left text-[16px] font-semibold transition-transform duration-200 hover:-translate-y-px",
-                          theme === th.id && "ring-2 ring-[var(--ink)]"
-                        )}
-                      >
-                        <span
-                          className="grid size-9 shrink-0 place-items-center rounded-full"
-                          style={{ background: th.swatch }}
-                        >
-                          {theme === th.id && (
-                            <Check
-                              size={17}
-                              strokeWidth={3}
-                              className={th.dark ? "text-white" : "text-ink"}
-                            />
-                          )}
-                        </span>
-                        {t.settings.themes[th.id]}
-                      </button>
-                    ))}
-                  </div>
+                  <ThemePicker
+                    look={look}
+                    t={t}
+                    size="lg"
+                    onChange={setLook}
+                    onPreview={setLook}
+                  />
                   <p className="text-[15px] font-medium text-[var(--ink-2)]">
                     {t.welcome.themeHint}
                   </p>

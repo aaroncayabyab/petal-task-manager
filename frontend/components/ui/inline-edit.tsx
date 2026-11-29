@@ -5,7 +5,10 @@ import { useEffect, useRef, useState } from "react"
 import { useT } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 
-/** Text that becomes an input on click. Enter or blur saves, Escape cancels. */
+/**
+ * Text that becomes an input on click. Enter or blur saves, Escape cancels. `readOnly`
+ * shows it as plain text.
+ */
 export function InlineEdit({
   value,
   onSave,
@@ -13,6 +16,7 @@ export function InlineEdit({
   label,
   editing: editingProp,
   onEditingChange,
+  readOnly,
 }: {
   value: string
   onSave: (next: string) => void
@@ -21,12 +25,14 @@ export function InlineEdit({
   /** Control editing from outside (e.g. a pencil button). */
   editing?: boolean
   onEditingChange?: (editing: boolean) => void
+  readOnly?: boolean
 }) {
   const [editingState, setEditingState] = useState(false)
   const editing = editingProp ?? editingState
   const setEditing = onEditingChange ?? setEditingState
   const t = useT()
 
+  if (readOnly) return <span className={cn("min-w-0", className)}>{value}</span>
   if (!editing) {
     return (
       <button

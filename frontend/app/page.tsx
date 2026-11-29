@@ -8,6 +8,7 @@ import { PetalMark } from "@/components/petal-mark"
 import { QuickAdd } from "@/components/quick-add"
 import { useSceneTone } from "@/components/scene/use-grade"
 import { Checkbox } from "@/components/ui/checkbox"
+import { InlineEdit } from "@/components/ui/inline-edit"
 import { useCompletion } from "@/lib/actions"
 import { api, type Task } from "@/lib/api"
 import { languageFor, languageInfo } from "@/lib/greetings"
@@ -104,7 +105,8 @@ export default function Home() {
             )}
           </div>
 
-          <div className="pane-scroll mt-4 -mr-3 flex-1 overflow-y-auto pr-3">
+          {/* Room on both sides for the rows' hover pills (as in Upcoming). */}
+          <div className="pane-scroll -mx-4 mt-4 flex-1 overflow-y-auto px-4">
             {left === 0 ? (
               <div className="flex h-full flex-col items-center justify-center gap-3 py-8 text-center">
                 <PetalMark size={40} className="cute-sway" />
@@ -134,7 +136,7 @@ export default function Home() {
                   <li
                     key={`todo-${todo.id}`}
                     className={cn(
-                      "flex min-h-12 items-center gap-3.5 py-1.5",
+                      ROW,
                       leaving.has(`todo-${todo.id}`) && "leaving"
                     )}
                   >
@@ -143,9 +145,15 @@ export default function Home() {
                       onChange={() => completeTodo(todo)}
                       label={t.home.markDone(todo.text)}
                     />
-                    <span className="text-[18px] leading-snug font-medium">
-                      {todo.text}
-                    </span>
+                    {/* A to-do is just its text, so clicking it edits it in place. */}
+                    <InlineEdit
+                      value={todo.text}
+                      label={todo.text}
+                      onSave={(text) =>
+                        void act(() => api.updateTodo(todo.id, { text }))
+                      }
+                      className="flex-1 truncate py-1 text-[18px] leading-snug font-medium"
+                    />
                   </li>
                 ))}
               </ul>
@@ -172,6 +180,10 @@ export default function Home() {
   )
 }
 
+/** A Today row: the same soft hover pill as the Upcoming and To-do lists. */
+const ROW =
+  "-mx-4 flex min-h-12 items-center gap-3.5 rounded-[24px] px-4 py-1.5 transition-colors hover:bg-[color-mix(in_srgb,var(--surface)_60%,transparent)] focus-within:bg-[color-mix(in_srgb,var(--surface)_60%,transparent)]"
+
 function TaskRow({
   task,
   column,
@@ -186,12 +198,7 @@ function TaskRow({
   const { t, locale } = useI18n()
   const due = task.due_date ? dueLabel(task.due_date, t.dates, locale) : null
   return (
-    <li
-      className={cn(
-        "flex min-h-12 items-center gap-3.5 py-1.5",
-        leaving && "leaving"
-      )}
-    >
+    <li className={cn(ROW, leaving && "leaving")}>
       {onDone && (
         <Checkbox
           checked={leaving}
@@ -199,7 +206,12 @@ function TaskRow({
           label={t.home.moveToDone(task.title)}
         />
       )}
-      <div className="min-w-0 flex-1">
+      {/* Opens the task on the board, like the Upcoming list. */}
+      <Link
+        href={`/board/?task=${task.id}`}
+        aria-label={t.board.open(task.title)}
+        className="min-w-0 flex-1 rounded-[14px] py-0.5"
+      >
         <p className="truncate text-[18px] leading-snug font-medium">
           {task.title}
         </p>
@@ -226,7 +238,7 @@ function TaskRow({
             </span>
           )}
         </p>
-      </div>
+      </Link>
     </li>
   )
 }

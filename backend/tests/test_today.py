@@ -16,7 +16,7 @@ def test_today_summary(client, board):
 
 def test_settings(client):
     assert client.get("/api/settings").json() == {
-        "name": "lovely", "theme": "blush", "mode": "system", "logo": "flower", "onboarded": False, "ui_language": "en", "cute": True, "dim_with_time": True,
+        "name": "lovely", "theme": "blush", "accent_color": None, "mode": "system", "logo": "flower", "onboarded": False, "ui_language": "en", "cute": True, "dim_with_time": True,
         "focus_minutes": 25, "break_minutes": 5, "long_break_minutes": 15, "long_break_every": 4,
         "focus_auto_start": False, "focus_chime": True, "focus_notify": True, "focus_sound": "none", "focus_volume": 0.5,
         "reminders_enabled": True, "reminder_morning": "09:00", "reminder_evening": "18:00",
@@ -26,6 +26,15 @@ def test_settings(client):
     assert client.patch("/api/settings", json={"theme": "neon"}).status_code == 422
     assert client.patch("/api/settings", json={"logo": "bunny"}).json()["logo"] == "bunny"
     assert client.patch("/api/settings", json={"logo": "dragon"}).status_code == 422
+
+
+def test_custom_theme_colour(client):
+    assert client.patch("/api/settings", json={"accent_color": "#3a5f8c"}).json()["accent_color"] == "#3a5f8c"
+    assert client.patch("/api/settings", json={"accent_color": "navy"}).status_code == 422
+    assert client.patch("/api/settings", json={"accent_color": "#12345"}).status_code == 422
+    # Picking a preset clears the custom colour with an explicit null.
+    body = client.patch("/api/settings", json={"theme": "navy", "accent_color": None}).json()
+    assert (body["theme"], body["accent_color"]) == ("navy", None)
 
 
 def test_serves_static_export(tmp_path, monkeypatch):

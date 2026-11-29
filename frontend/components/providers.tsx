@@ -8,7 +8,7 @@ import { fetcher } from "@/lib/api"
 import { useSettings } from "@/lib/hooks"
 import { rememberLanguage } from "@/lib/i18n"
 import { syncNativeAppearance } from "@/lib/native"
-import { applyDim, applyTheme } from "@/lib/themes"
+import { applyDim, applyTheme, lookOf } from "@/lib/themes"
 import { TodSync } from "./tod-sync"
 import { ToastProvider } from "./toast"
 
@@ -32,7 +32,7 @@ function SettingsSync() {
   const { setTheme } = useTheme()
   useEffect(() => {
     if (!data) return
-    applyTheme(data.theme)
+    applyTheme(lookOf(data))
     applyDim(data.dim_with_time)
     setTheme(data.mode)
     syncNativeAppearance(data.mode)

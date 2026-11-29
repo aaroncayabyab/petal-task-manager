@@ -39,20 +39,19 @@
   --accent-deep: oklch(0.56 0.15 8);
   --accent-soft: oklch(0.94 0.03 10);
 }
-[data-theme="lavender"] {
-  --accent: oklch(0.8 0.08 300);
-  --accent-deep: oklch(0.52 0.15 298);
-  --accent-soft: oklch(0.94 0.03 300);
-}
 [data-theme="sage"] {
   --accent: oklch(0.82 0.07 150);
   --accent-deep: oklch(0.5 0.1 152);
   --accent-soft: oklch(0.94 0.03 150);
 }
-[data-theme="peach"] {
-  --accent: oklch(0.84 0.09 55);
-  --accent-deep: oklch(0.58 0.14 45);
-  --accent-soft: oklch(0.95 0.035 60);
+/* A custom colour (lib/themes.ts sets --pick on <html>): the accent keeps its hue but is held
+   light enough for ink on it, with a deep and a soft version beside it, like the presets. */
+[data-theme="custom"] {
+  --accent: oklch(from var(--pick) clamp(0.72, l, 0.9) min(c, 0.15) h);
+  --accent-deep: oklch(
+    from var(--pick) 0.52 clamp(0.04, calc(c * 1.6), 0.16) h
+  );
+  --accent-soft: oklch(from var(--pick) 0.94 min(calc(c * 0.4), 0.035) h);
 }
 /* On night surfaces the deep accent would vanish; lift it. */
 :root {
@@ -589,32 +588,17 @@ html.dark,
   --wash-h: 275;
   --wash-c: 0.008;
 }
-[data-theme="plum"] {
-  --accent: oklch(0.8 0.08 345);
-  --accent-deep: oklch(0.46 0.13 340);
-  --accent-soft: oklch(0.94 0.03 345);
-  --wash-h: 335;
-  --wash-c: 0.065;
+/* A deep custom colour: the page takes it as its background (--wash-h/--wash-c, set with
+   --pick), and the accent is a soft, light version of it. */
+[data-theme="custom-deep"] {
+  --accent: oklch(from var(--pick) 0.8 clamp(0.02, c, 0.09) h);
+  --accent-deep: oklch(
+    from var(--pick) 0.45 clamp(0.03, calc(c * 1.8), 0.14) h
+  );
+  --accent-soft: oklch(from var(--pick) 0.93 min(calc(c * 0.4), 0.03) h);
 }
-[data-theme="forest"] {
-  --accent: oklch(0.83 0.08 155);
-  --accent-deep: oklch(0.42 0.09 158);
-  --accent-soft: oklch(0.94 0.03 155);
-  --wash-h: 158;
-  --wash-c: 0.05;
-}
-:is(
-  [data-theme="navy"],
-  [data-theme="black"],
-  [data-theme="plum"],
-  [data-theme="forest"]
-),
-:is(
-    [data-theme="navy"],
-    [data-theme="black"],
-    [data-theme="plum"],
-    [data-theme="forest"]
-  )
+:is([data-theme="navy"], [data-theme="black"], [data-theme="custom-deep"]),
+:is([data-theme="navy"], [data-theme="black"], [data-theme="custom-deep"])
   body {
   background: oklch(0.22 var(--wash-c) var(--wash-h));
 }
@@ -770,6 +754,63 @@ html.dark,
     0 0 0 1px var(--hairline),
     0 18px 40px -16px rgb(var(--shade, 30 46 88) / 0.45);
 }
-.fg-night .menu-solid {
+.fg-night .menu-solid,
+.tone-night .menu-solid {
   --menu-base: #10141f;
+}
+
+/* ---- Colour picker hue slider (components/ui/color-picker.tsx) ---- */
+.hue-range {
+  background: linear-gradient(
+    to right,
+    #f00,
+    #ff0 17%,
+    #0f0 33%,
+    #0ff 50%,
+    #00f 67%,
+    #f0f 83%,
+    #f00
+  );
+}
+.hue-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #fff;
+  border: 3px solid #0b1220;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+}
+.hue-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #fff;
+  border: 3px solid #0b1220;
+}
+.hue-range:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+/* A row in a popup menu (.menu-solid): a capsule that tints on hover. */
+.menu-item {
+  display: flex;
+  height: 44px;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  border-radius: 14px;
+  padding: 0 12px;
+  text-align: left;
+  font-size: 15px;
+  font-weight: 600;
+}
+.menu-item:hover,
+.menu-item[data-active] {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.menu-item:disabled {
+  opacity: 0.45;
+  background: transparent;
 }

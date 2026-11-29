@@ -3,6 +3,57 @@
 What changed in each version of Petal, newest first. The version is set in
 `backend/pyproject.toml` and shown at the bottom of Settings.
 
+## 0.3.0 — 2026-11-29
+
+### Added
+- **Pick any colour.** Settings → Colour theme now has four presets (Blush rose, Sage, Navy,
+  Black) and **Custom**, which opens a colour picker right in Petal: a shade pad, a hue
+  slider and a hex field, previewed live. Deep colours give Petal a dark background, like
+  Navy. The welcome offers the same choice.
+- **Tags.** Give tasks coloured tags from the **+ Tag** button under a task's title: a small
+  popup to tick tags on and off, or type a new name to create one. Tags show under the title
+  on board cards. Rename, recolour or delete them from the board's **Filter** menu.
+- **Search and filter the board.** **Search board** finds tasks by title, and **Filter**
+  shows tasks with any of the tags you tick (or with **No tag**), with a search for long tag
+  lists that can also create a tag that doesn't exist yet. The filter clears when you leave
+  the board, and moving cards between columns still works while it's on.
+- **Open Today's items.** On the homepage, click a task in Today to open it on the board, or
+  click a to-do to edit it right there.
+- **Archive now.** Tasks in Done can skip their day there: use the archive button on the
+  card, or **Archive now** in the open task.
+- **Checklists inside subtasks.** Each subtask can have its own checklist, tucked under it
+  and opened with the arrow (Petal remembers which ones you left open). Ticking the last item
+  ticks the subtask, and ticking the subtask ticks its whole checklist. Checklist lines have
+  small square ticks, so they read apart from the round subtask ticks.
+- **Column colours.** Each column's ⋯ menu has **Colour**, to change the dot in its header
+  (or go back to the theme colour).
+- **Open archived tasks.** Click a task in Archived to see it as it was (notes, subtasks,
+  tags and attachments) without changing it. Restore it to the board, or delete it for good,
+  from there (each asks for a second tap); the Archived list itself just lists them.
+
+### Changed
+- **Completed is now Archived**, in the menu, the page, the board's hints and the To-do
+  page's **Archived** link. Old links to Completed still work.
+- **Rows highlight the same way everywhere.** Hovering an item in Today, Upcoming, To-do or
+  Archived shows the same soft pill.
+- **Dated tasks rise to the top.** In each working column, tasks with a due date sit on top,
+  soonest first (overdue ones first of all), and undated tasks keep your order below them.
+  Dragging rearranges undated tasks; a dated one settles into its date's place. Done keeps
+  the order you dropped tasks in.
+- **Move the task window.** Drag the grip at the top of an open task to slide it aside and
+  see the board behind it (double-click the grip to centre it again). Each task opens
+  centred.
+- **Deleting a column asks first**, and says where its tasks will go.
+- **One Done column.** "Use as Done column" is gone from the column menu: the Done column is
+  always there, and you can rename it like any other. (The API no longer lets a column be made
+  the Done column; older clients asking for it are ignored.)
+- **Tidier board cards.** Cards no longer show a preview of the notes, just the title, tags,
+  due date and progress. Open the task to read its notes.
+- **Long titles stay on their card.** Titles wrap (even one very long word) and end in "…"
+  after two lines; the open task shows the whole title.
+- Lavender, Peach, Plum and Forest are no longer presets. If you used one, Petal keeps the
+  same colour as a custom colour, so nothing changes.
+
 ## 0.2.0 — 2026-11-27
 
 ### Added

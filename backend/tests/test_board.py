@@ -51,18 +51,20 @@ def test_columns_edit(client, board):
     names = [c["name"] for c in client.get("/api/board").json()["columns"]]
     assert names == ["Not Started", "In Progress", "Review", "Done"]
 
-    assert client.delete(f"/api/columns/{done}").status_code == 409
+    assert client.delete(f"/api/columns/{done}").status_code == 409  # Done always stays
     tid = client.post("/api/tasks", json={"title": "x", "column_id": review["id"]}).json()["id"]
-    client.patch(f"/api/columns/{review['id']}", json={"is_done": True})
-    b = client.get("/api/board").json()
-    assert next(t for t in b["tasks"] if t["id"] == tid)["done_at"] is not None
-    assert [c["name"] for c in b["columns"] if c["is_done"]] == ["Review"]
 
-    assert client.delete(f"/api/columns/{done}").status_code == 204
-    client.patch(f"/api/columns/{ns}", json={"is_done": True})
+    # The done column can't be swapped: an old client's is_done is ignored.
+    assert client.patch(f"/api/columns/{review['id']}", json={"is_done": True}).status_code == 200
+    b = client.get("/api/board").json()
+    assert [c["name"] for c in b["columns"] if c["is_done"]] == ["Done"]
+    assert next(t for t in b["tasks"] if t["id"] == tid)["done_at"] is None
+    assert client.patch(f"/api/columns/{done}", json={"name": "Finished"}).json()["is_done"] is True
+
+    # Deleting a working column moves its tasks to the first other working column.
     assert client.delete(f"/api/columns/{review['id']}").status_code == 204
     b = client.get("/api/board").json()
-    assert next(t for t in b["tasks"] if t["id"] == tid)["column_id"] != review["id"]
+    assert next(t for t in b["tasks"] if t["id"] == tid)["column_id"] == ns
 
 
 def test_task_edit_and_attachments(client, board, tmp_path):
@@ -118,3 +120,19 @@ def test_oversized_upload_leaves_no_files(client, board, tmp_path, monkeypatch):
     assert r.status_code == 413
     assert list((tmp_path / "attachments").iterdir()) == []
     assert client.get("/api/board").json()["tasks"][0]["attachments"] == []
+
+
+def test_archive_now_from_done(client, board):
+    done = col_id(board, "Done")
+    a = client.post("/api/tasks", json={"title": "a", "column_id": col_id(board, "Not Started")}).json()
+    # Only tasks in Done can skip the wait.
+    assert client.post(f"/api/tasks/{a['id']}/archive").status_code == 409
+    b = client.post("/api/tasks", json={"title": "b", "column_id": done}).json()
+    client.post(f"/api/tasks/{a['id']}/move", json={"column_id": done, "index": 0})
+    out = client.post(f"/api/tasks/{a['id']}/archive").json()
+    assert out["archived_at"] and out["done_at"] and out["column_id"] is None
+    left = [t for t in client.get("/api/board").json()["tasks"] if t["column_id"] == done]
+    assert [(t["id"], t["position"]) for t in left] == [(b["id"], 0)]
+    assert [t["id"] for t in client.get("/api/archive").json()["tasks"]] == [a["id"]]
+    assert client.post(f"/api/tasks/{a['id']}/archive").status_code == 200  # already archived: no-op
+    assert client.post("/api/tasks/999/archive").status_code == 404

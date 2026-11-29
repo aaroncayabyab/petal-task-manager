@@ -16,7 +16,7 @@ from . import config
 from . import reminders, versioning
 from .db import archive_stale_done, get_engine, init_db
 from .models import Settings
-from .routers import board, focus, overview, todos
+from .routers import board, focus, overview, tags, todos
 from .security import LocalOnly
 
 log = logging.getLogger("petal")
@@ -58,6 +58,7 @@ def create_app() -> FastAPI:
     app.add_middleware(LocalOnly)
     app.include_router(todos.router)
     app.include_router(board.router)
+    app.include_router(tags.router)
     app.include_router(overview.router)
     app.include_router(focus.router)
 

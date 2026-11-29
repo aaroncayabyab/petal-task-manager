@@ -1,4 +1,4 @@
-"""Kanban: columns, tasks, moves, attachments."""
+"""Kanban: columns, tasks, moves, subtasks (and their checklists), attachments."""
 
 import re
 import uuid
@@ -20,17 +20,23 @@ from ..models import (
     Order,
     Subtask,
     SubtaskCreate,
+    SubtaskItem,
+    SubtaskItemCreate,
+    SubtaskItemRead,
+    SubtaskItemUpdate,
     SubtaskRead,
     SubtaskUpdate,
     Task,
     TaskCreate,
     TaskMove,
     TaskRead,
+    TaskTag,
     TaskUpdate,
     utcnow,
 )
-from ..ordering import apply_order, reindex, tasks_in
-from .common import SessionDep, done_column, get_or_404, tasks_read
+from ..ordering import apply_order, by_due_date, reindex, tasks_in
+from .common import SessionDep, get_or_404, tasks_read
+from .tags import all_tags
 
 router = APIRouter(prefix="/api", tags=["board"])
 
@@ -40,11 +46,20 @@ def _columns(session: Session) -> list[BoardColumn]:
 
 
 def _place(session: Session, task: Task, column: BoardColumn, index: int | None = None) -> None:
-    """Put a task into a column at `index` (end if None), keeping done_at in sync."""
+    """Put a task into a column at `index` (end if None), keeping done_at in sync.
+
+    Working columns keep dated tasks on top (see `by_due_date`), so there `index` only
+    decides where an undated task goes among the undated ones. The done column keeps the
+    order tasks were dropped in.
+    """
     old_column_id = task.column_id
     siblings = tasks_in(session, column.id, exclude=task.id)  # type: ignore[arg-type]
+    if not column.is_done:
+        siblings = by_due_date(siblings)  # the order the client counted `index` in
     index = len(siblings) if index is None else min(index, len(siblings))
     siblings.insert(index, task)
+    if not column.is_done:
+        siblings = by_due_date(siblings)
 
     task.column_id = column.id
     if column.is_done and task.done_at is None:
@@ -70,6 +85,7 @@ def get_board(session: SessionDep):
     return BoardRead(
         columns=[ColumnRead.model_validate(c, from_attributes=True) for c in _columns(session)],
         tasks=tasks_read(session, tasks),
+        tags=all_tags(session),
     )
 
 
@@ -95,18 +111,8 @@ def update_column(column_id: int, body: ColumnUpdate, session: SessionDep):
     column = get_or_404(session, BoardColumn, column_id)
     if body.name is not None:
         column.name = body.name
-    if body.is_done and not column.is_done:
-        if old := done_column(session):
-            old.is_done = False
-            session.add(old)
-            for t in tasks_in(session, old.id):  # type: ignore[arg-type]
-                t.done_at = None
-                session.add(t)
-        column.is_done = True
-        now = utcnow()
-        for t in tasks_in(session, column.id):  # type: ignore[arg-type]
-            t.done_at = t.done_at or now
-            session.add(t)
+    if "color" in body.model_fields_set:
+        column.color = body.color
     session.add(column)
     session.commit()
     session.refresh(column)
@@ -161,6 +167,10 @@ def update_task(task_id: int, body: TaskUpdate, session: SessionDep):
         data["description"] = ""
     task.sqlmodel_update(data)
     session.add(task)
+    if "due_date" in data and task.column_id is not None:
+        column = session.get(BoardColumn, task.column_id)
+        if column is not None and not column.is_done:
+            reindex(by_due_date(tasks_in(session, column.id)), session)  # type: ignore[arg-type]
     session.commit()
     session.refresh(task)
     return tasks_read(session, [task])[0]
@@ -172,6 +182,27 @@ def move_task(task_id: int, body: TaskMove, session: SessionDep):
     if task.archived_at is not None:
         raise HTTPException(409, "Restore the task before moving it.")
     _place(session, task, get_or_404(session, BoardColumn, body.column_id), body.index)
+    session.commit()
+    session.refresh(task)
+    return tasks_read(session, [task])[0]
+
+
+@router.post("/tasks/{task_id}/archive", response_model=TaskRead)
+def archive_task(task_id: int, session: SessionDep):
+    """Archive a finished task now, instead of after its day in the done column."""
+    task = get_or_404(session, Task, task_id)
+    if task.archived_at is not None:
+        return tasks_read(session, [task])[0]
+    column = session.get(BoardColumn, task.column_id) if task.column_id is not None else None
+    if column is None or not column.is_done:
+        raise HTTPException(409, "Only tasks in the Done column can be archived.")
+    now = utcnow()
+    task.done_at = task.done_at or now
+    task.archived_at = now
+    task.column_id = None
+    session.add(task)
+    session.flush()
+    reindex(tasks_in(session, column.id), session)  # type: ignore[arg-type]
     session.commit()
     session.refresh(task)
     return tasks_read(session, [task])[0]
@@ -198,7 +229,12 @@ def delete_task(task_id: int, session: SessionDep):
         _remove_file(a)
         session.delete(a)
     for s in session.exec(select(Subtask).where(Subtask.task_id == task_id)):
+        _delete_subtask_items(session, s.id)  # type: ignore[arg-type]
+        session.flush()  # no ORM relationships, so delete children before their parent
         session.delete(s)
+    for link in session.exec(select(TaskTag).where(TaskTag.task_id == task_id)):
+        session.delete(link)
+    session.flush()
     column_id = task.column_id
     session.delete(task)
     session.flush()
@@ -233,16 +269,22 @@ def update_subtask(subtask_id: int, body: SubtaskUpdate, session: SessionDep):
     step = get_or_404(session, Subtask, subtask_id)
     for key, value in body.model_dump(exclude_unset=True, exclude_none=True).items():
         setattr(step, key, value)
+    if body.done is not None:  # ticking a subtask by hand ticks (or clears) its whole checklist
+        for item in _items(session, subtask_id):
+            item.done = body.done
+            session.add(item)
     session.add(step)
     session.commit()
     session.refresh(step)
-    return step
+    return _subtask_read(session, step)
 
 
 @router.delete("/subtasks/{subtask_id}", status_code=204)
 def delete_subtask(subtask_id: int, session: SessionDep):
     step = get_or_404(session, Subtask, subtask_id)
     task_id = step.task_id
+    _delete_subtask_items(session, subtask_id)
+    session.flush()
     session.delete(step)
     session.flush()
     reindex(_subtasks(session, task_id), session)
@@ -256,6 +298,77 @@ def reorder_subtasks(task_id: int, body: Order, session: SessionDep):
     reindex(steps, session)
     session.commit()
     return steps
+
+
+# ---------- subtask checklists ----------
+# A subtask with a checklist is done exactly when every item is: ticking the last item ticks
+# the subtask, unticking (or adding) one clears it, and ticking the subtask ticks them all.
+
+
+def _items(session: Session, subtask_id: int) -> list[SubtaskItem]:
+    return list(
+        session.exec(
+            select(SubtaskItem)
+            .where(SubtaskItem.subtask_id == subtask_id)
+            .order_by(col(SubtaskItem.position), col(SubtaskItem.id))
+        )
+    )
+
+
+def _delete_subtask_items(session: Session, subtask_id: int) -> None:
+    for item in _items(session, subtask_id):
+        session.delete(item)
+
+
+def _subtask_read(session: Session, step: Subtask) -> SubtaskRead:
+    items = [SubtaskItemRead.model_validate(i, from_attributes=True) for i in _items(session, step.id)]  # type: ignore[arg-type]
+    return SubtaskRead.model_validate(step, from_attributes=True, update={"items": items})
+
+
+def _sync_subtask_done(session: Session, subtask_id: int) -> None:
+    """Make the subtask's tick follow its checklist (left alone once the checklist is empty)."""
+    items = _items(session, subtask_id)
+    step = session.get(Subtask, subtask_id)
+    if items and step is not None:
+        step.done = all(i.done for i in items)
+        session.add(step)
+
+
+@router.post("/subtasks/{subtask_id}/items", response_model=SubtaskItemRead, status_code=201)
+def add_subtask_item(subtask_id: int, body: SubtaskItemCreate, session: SessionDep):
+    get_or_404(session, Subtask, subtask_id)
+    item = SubtaskItem(subtask_id=subtask_id, text=body.text, position=len(_items(session, subtask_id)))
+    session.add(item)
+    session.flush()
+    _sync_subtask_done(session, subtask_id)
+    session.commit()
+    session.refresh(item)
+    return item
+
+
+@router.patch("/subtask-items/{item_id}", response_model=SubtaskItemRead)
+def update_subtask_item(item_id: int, body: SubtaskItemUpdate, session: SessionDep):
+    item = get_or_404(session, SubtaskItem, item_id)
+    for key, value in body.model_dump(exclude_unset=True, exclude_none=True).items():
+        setattr(item, key, value)
+    session.add(item)
+    session.flush()
+    if body.done is not None:
+        _sync_subtask_done(session, item.subtask_id)
+    session.commit()
+    session.refresh(item)
+    return item
+
+
+@router.delete("/subtask-items/{item_id}", status_code=204)
+def delete_subtask_item(item_id: int, session: SessionDep):
+    item = get_or_404(session, SubtaskItem, item_id)
+    subtask_id = item.subtask_id
+    session.delete(item)
+    session.flush()
+    reindex(_items(session, subtask_id), session)
+    _sync_subtask_done(session, subtask_id)
+    session.commit()
 
 
 # ---------- attachments ----------

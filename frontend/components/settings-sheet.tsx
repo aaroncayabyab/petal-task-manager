@@ -1,15 +1,6 @@
 "use client"
 
-import {
-  Check,
-  Minus,
-  Monitor,
-  Moon,
-  Plus,
-  RotateCcw,
-  Sun,
-  X,
-} from "lucide-react"
+import { Minus, Monitor, Moon, Plus, RotateCcw, Sun, X } from "lucide-react"
 import { useTheme } from "next-themes"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { flushSync } from "react-dom"
@@ -20,12 +11,19 @@ import { baseLanguage, LANGUAGES, languageFor } from "@/lib/greetings"
 import { act, refreshAll, useLocalDate, useSettings } from "@/lib/hooks"
 import { forgetLocalPreferences, useT, type Messages } from "@/lib/i18n"
 import { askNotificationPermission } from "@/lib/notify"
-import { applyTheme, switchMode, THEMES } from "@/lib/themes"
+import {
+  applyTheme,
+  lookOf,
+  lookPatch,
+  switchMode,
+  type Look,
+} from "@/lib/themes"
 import { useModal } from "@/lib/use-dismiss"
 import { cn } from "@/lib/utils"
 import { Pane } from "./glass"
 import { LanguagePicker } from "./language-picker"
 import { LOGOS, LogoMark } from "./petal-mark"
+import { ThemePicker } from "./theme-picker"
 import { ConfirmDialog } from "./ui/confirm-dialog"
 
 const MODES: { id: Mode; Icon: typeof Sun }[] = [
@@ -78,7 +76,8 @@ function SettingsPanel({
   const { setTheme } = useTheme()
 
   const save: Save = (patch) => {
-    if (patch.theme) applyTheme(patch.theme) // feel instant
+    if ("theme" in patch || "accent_color" in patch)
+      applyTheme(lookOf({ ...data, ...patch })) // feel instant
     if (patch.mode) {
       const mode = patch.mode
       // Commit the mode and every component that reads it synchronously inside the
@@ -92,6 +91,16 @@ function SettingsPanel({
     }
     void mutate("/api/settings", { ...data, ...patch }, { revalidate: false })
     void act(() => api.updateSettings(patch))
+  }
+
+  /** Show a colour while it's being picked, without saving it yet. */
+  const preview = (look: Look) => {
+    applyTheme(look)
+    void mutate(
+      "/api/settings",
+      { ...data, ...lookPatch(look) },
+      { revalidate: false }
+    )
   }
 
   const reset = async () => {
@@ -157,33 +166,12 @@ function SettingsPanel({
           <GreetingSettings data={data} save={save} t={t} />
 
           <Section title={t.settings.theme}>
-            <div className="grid grid-cols-2 gap-2.5">
-              {THEMES.map((theme) => (
-                <button
-                  key={theme.id}
-                  onClick={() => save({ theme: theme.id })}
-                  aria-pressed={data.theme === theme.id}
-                  className={cn(
-                    "surface flex h-14 items-center gap-3 rounded-[20px] px-3.5 text-left text-[15px] font-semibold transition-transform duration-200 hover:-translate-y-px",
-                    data.theme === theme.id && "ring-2 ring-[var(--ink)]"
-                  )}
-                >
-                  <span
-                    className="grid size-7 shrink-0 place-items-center rounded-full"
-                    style={{ background: theme.swatch }}
-                  >
-                    {data.theme === theme.id && (
-                      <Check
-                        size={15}
-                        strokeWidth={3}
-                        className={theme.dark ? "text-white" : "text-ink"}
-                      />
-                    )}
-                  </span>
-                  {t.settings.themes[theme.id]}
-                </button>
-              ))}
-            </div>
+            <ThemePicker
+              look={lookOf(data)}
+              t={t}
+              onPreview={preview}
+              onChange={(look) => save(lookPatch(look))}
+            />
           </Section>
 
           <Section title={t.settings.logo}>
@@ -685,7 +673,7 @@ function TimeField({
   )
 }
 
-/** "Petal 0.2.0": which version is installed (from the backend that serves this page). */
+/** "Petal x.y.z": which version is installed (from the backend that serves this page). */
 function AppVersion() {
   const { data } = useSWR<{ version: string }>("/api/health")
   if (!data?.version) return null
